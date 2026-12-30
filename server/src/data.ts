@@ -3,11 +3,14 @@ import editions from "../../data/editions.json" with { type: "json" };
 import fabled from "../../data/fabled.json" with { type: "json" };
 import roles from "../../data/roles.json" with { type: "json" };
 
+export const maxSeats = 20;
+
 const officialTeams = new Map<string, string>(
   [...roles, ...fabled].map(({ id, team }) => [id, team]),
 );
 
-const clean = (id: string) => id.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
+export const clean = (id: string) =>
+  id.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
 
 const customRole = z.looseObject({
   id: z.string(),
@@ -31,44 +34,64 @@ const scriptMeta = z.looseObject({
   logo: z.string().optional(),
 });
 
-export const script = z.object({
+const script = z.object({
   meta: scriptMeta,
   roles: z.array(z.union([z.string(), customRole])),
 });
 
 export type Script = z.infer<typeof script>;
 
-export const scriptJson = z
-  .array(
-    z.union([
-      z.string().transform((id) => ({ id })),
-      z.looseObject({ id: z.string() }),
-    ]),
-  )
-  .transform((entries) => {
-    const result: { script: Script; unknown: string[] } = {
-      script: { meta: {}, roles: [] },
-      unknown: [],
-    };
-    for (const { id, ...entry } of entries) {
-      const role = clean(id);
-      const meta = scriptMeta.safeParse(entry);
-      const custom = customRole.safeParse({ ...entry, id: role });
-      if (id === "_meta" && meta.success) result.script.meta = meta.data;
-      else if (officialTeams.has(role)) result.script.roles.push(role);
-      else if (custom.success) result.script.roles.push(custom.data);
-      else result.unknown.push(id);
-    }
-    return result;
-  });
+export const scriptEntries = z.array(
+  z.union([z.string(), z.looseObject({ id: z.string() })]),
+);
+
+export const scriptJson = scriptEntries.transform((entries) => {
+  const result: { script: Script; unknown: string[] } = {
+    script: { meta: {}, roles: [] },
+    unknown: [],
+  };
+  for (const entry of entries) {
+    const { id, ...rest } = typeof entry === "string" ? { id: entry } : entry;
+    const role = clean(id);
+    const meta = scriptMeta.safeParse(rest);
+    const custom = customRole.safeParse({ ...rest, id: role });
+    if (id === "_meta" && meta.success) result.script.meta = meta.data;
+    else if (officialTeams.has(role)) result.script.roles.push(role);
+    else if (custom.success) result.script.roles.push(custom.data);
+    else result.unknown.push(id);
+  }
+  return result;
+});
 
 const slot = z.string().nullable();
 
-export const bluffs = z.tuple([slot, slot, slot]);
+const bluffs = z.tuple([slot, slot, slot]);
 
 export type Bluffs = z.infer<typeof bluffs>;
 
 export const editionIds = editions.map(({ id }) => id);
+
+export const reminder = z.object({ role: z.string(), name: z.string() });
+
+export const gameState = z.object({
+  edition: z.enum([...editionIds, "custom"]),
+  script: script.nullable(),
+  fabled: z.array(z.string()),
+  bluffs,
+  seats: z
+    .array(
+      z.object({
+        name: z.string(),
+        pronouns: z.string(),
+        role: z.string().nullable(),
+        shownRole: z.string().nullable(),
+        dead: z.boolean(),
+        ghostVoteUsed: z.boolean(),
+        reminders: z.array(reminder),
+      }),
+    )
+    .max(maxSeats),
+});
 
 export function teamOf(role: string, script: Script | null) {
   return (

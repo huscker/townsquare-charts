@@ -30,7 +30,7 @@ function storytellerView(
     script: null,
     fabled: [],
     bluffs: [null, null, null] as [null, null, null],
-    watchers: 1,
+    otherPlayers: 0,
     seats: [],
     ...overrides,
   };

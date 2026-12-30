@@ -30,10 +30,8 @@ const fabled = computed(() =>
   ),
 );
 
-async function setFabled(id: string) {
-  await game.update({
-    set: { fabled: [...game.fabled.map((fable) => fable.id), id] },
-  });
+async function setFabled(role: string) {
+  await game.addFabled({ role });
   ui.toggleModal("fabled");
 }
 </script>

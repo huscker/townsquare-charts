@@ -7,11 +7,11 @@
         spectator: !game.isStoryteller,
         reconnecting: game.isReconnecting,
       }"
-      :title="t('menu.tooltips.sessionPlayers', game.view?.watchers ?? 0)"
+      :title="t('menu.tooltips.sessionPlayers', game.view?.otherPlayers ?? 0)"
       @click="leaveSession"
     >
       <font-awesome-icon icon="tower-broadcast" />
-      {{ game.view?.watchers }}
+      {{ game.view?.otherPlayers }}
     </span>
     <div class="menu" :class="{ open: ui.isMenuOpen }">
       <font-awesome-icon icon="gear" @click="ui.isMenuOpen = !ui.isMenuOpen" />
@@ -151,7 +151,7 @@
 
         <template v-if="tab === 'players' && game.isStoryteller">
           <li class="headline">{{ t("menu.players.title") }}</li>
-          <li v-if="game.players.length < 20" @click="addPlayer">
+          <li v-if="game.players.length < maxSeats" @click="addPlayer">
             {{ t("menu.players.add") }}<em>[A]</em>
           </li>
           <li v-if="game.players.length > 2" @click="randomizeSeatings">
@@ -233,6 +233,7 @@
 import { useClipboard } from "@vueuse/core";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { maxSeats } from "../../../server/src/data.ts";
 import { useGameStore } from "../stores/game.ts";
 import { useUiStore } from "../stores/ui.ts";
 import { playerId } from "../trpc.ts";
@@ -283,7 +284,7 @@ function leaveSession() {
 }
 
 async function addPlayer() {
-  if (!game.isStoryteller || game.players.length >= 20) return;
+  if (!game.isStoryteller || game.players.length >= maxSeats) return;
   const name = prompt(t("menu.prompts.playerName"));
   if (name) await game.addSeat({ name });
 }

@@ -35,7 +35,7 @@ export const useUiStore = defineStore("ui", () => {
     { immediate: true },
   );
 
-  const isPublic = ref(true);
+  const isPublic = useStorage("isPublic", false);
   const isNightOrder = ref(true);
   const isMenuOpen = ref(false);
   const modal = ref<Modal>();

@@ -8,12 +8,12 @@ test("russian plurals pick the one, few and many forms", () => {
   expect(
     counts.map((count) => i18n.global.t("menu.tooltips.sessionPlayers", count)),
   ).toEqual([
-    "1 игрок в сессии",
-    "2 игрока в сессии",
-    "5 игроков в сессии",
-    "11 игроков в сессии",
-    "21 игрок в сессии",
-    "101 игрок в сессии",
+    "1 другой игрок в сессии",
+    "2 других игрока в сессии",
+    "5 других игроков в сессии",
+    "11 других игроков в сессии",
+    "21 другой игрок в сессии",
+    "101 другой игрок в сессии",
   ]);
 });
 
@@ -22,11 +22,11 @@ test("english plurals pick the singular only for one", () => {
   expect(
     counts.map((count) => i18n.global.t("menu.tooltips.sessionPlayers", count)),
   ).toEqual([
-    "1 player in this session",
-    "2 players in this session",
-    "5 players in this session",
-    "11 players in this session",
-    "21 players in this session",
-    "101 players in this session",
+    "1 other player in this session",
+    "2 other players in this session",
+    "5 other players in this session",
+    "11 other players in this session",
+    "21 other players in this session",
+    "101 other players in this session",
   ]);
 });

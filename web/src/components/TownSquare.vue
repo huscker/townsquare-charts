@@ -69,7 +69,7 @@
         <li
           v-for="(role, index) in game.fabled"
           :key="index"
-          @click="removeFabled(index)"
+          @click="removeFabled(role.id)"
         >
           <NightOrder :role="role" />
           <Token :role="role"></Token>
@@ -106,13 +106,8 @@ const move = ref(-1);
 const isBluffsOpen = ref(true);
 const isFabledOpen = ref(true);
 
-async function removeFabled(index: number) {
-  if (!game.isStoryteller) return;
-  await game.update({
-    set: {
-      fabled: game.fabled.filter((_, i) => i !== index).map(({ id }) => id),
-    },
-  });
+async function removeFabled(role: string) {
+  if (game.isStoryteller) await game.removeFabled({ role });
 }
 
 async function claimSeat(index: number) {

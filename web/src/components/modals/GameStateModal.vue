@@ -26,11 +26,11 @@
 import { useClipboard } from "@vueuse/core";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { alertInvalid, type Inputs, useGameStore } from "../../stores/game.ts";
+import type { z } from "zod";
+import { gameState, maxSeats } from "../../../../server/src/data.ts";
+import { alertInvalid, useGameStore } from "../../stores/game.ts";
 import { useUiStore } from "../../stores/ui.ts";
 import Modal from "./Modal.vue";
-
-type State = Inputs["game"]["importState"]["state"];
 
 const ui = useUiStore();
 const game = useGameStore();
@@ -56,18 +56,22 @@ const gamestate = computed(() => {
             ghostVoteUsed: seat.ghostVoteUsed,
             reminders: seat.reminders.map(({ role, name }) => ({ role, name })),
           })),
-        } satisfies State)
+        } satisfies z.input<typeof gameState>)
       : (view ?? null),
   );
 });
 
 async function load() {
-  await alertInvalid(t("modals.gameState.errors.parseJson"), async () => {
-    await game.importState({
-      state: JSON.parse(input.value || gamestate.value) as State,
-    });
-    ui.toggleModal("gameState");
-  });
+  await alertInvalid(
+    t("modals.gameState.errors.parseJson"),
+    t("modals.gameState.errors.invalid", { max: maxSeats }),
+    async () => {
+      await game.importState({
+        state: gameState.parse(JSON.parse(input.value || gamestate.value)),
+      });
+      ui.toggleModal("gameState");
+    },
+  );
 }
 </script>
 

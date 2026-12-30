@@ -81,7 +81,8 @@ import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import editions from "../../../../data/editions.json";
 import { editionLogos } from "../../assets.ts";
-import { alertInvalid, type Inputs, useGameStore } from "../../stores/game.ts";
+import { scriptEntries } from "../../../../server/src/data.ts";
+import { alertInvalid, useGameStore } from "../../stores/game.ts";
 import { useUiStore } from "../../stores/ui.ts";
 import Modal from "./Modal.vue";
 
@@ -127,7 +128,7 @@ onChange((files) => {
 });
 
 async function setEdition(edition: string) {
-  await game.update({ set: { edition } });
+  await game.update({ edition });
   ui.toggleModal();
 }
 
@@ -147,16 +148,20 @@ async function handleURL(url: string) {
 
 async function parseRoles(json: Promise<string>) {
   const text = await json;
-  await alertInvalid(t("modals.edition.errors.reading"), async () => {
-    const { unknown } = await game.setScript({
-      script: JSON.parse(text) as Inputs["game"]["setScript"]["script"],
-    });
-    if (unknown.length) {
-      alert(t("modals.edition.errors.unknown") + unknown.join(", "));
-    }
-    isCustom.value = false;
-    ui.toggleModal();
-  });
+  await alertInvalid(
+    t("modals.edition.errors.reading"),
+    t("modals.edition.errors.invalid"),
+    async () => {
+      const { unknown } = await game.setScript({
+        script: scriptEntries.parse(JSON.parse(text)),
+      });
+      if (unknown.length) {
+        alert(t("modals.edition.errors.unknown") + unknown.join(", "));
+      }
+      isCustom.value = false;
+      ui.toggleModal();
+    },
+  );
 }
 </script>
 

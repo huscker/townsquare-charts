@@ -30,7 +30,7 @@ const tokenNamed = (page: Page, name: string) =>
     .locator(".modal .tokens li")
     .filter({ has: page.getByText(name, { exact: true }) });
 
-test("players see only their own character and keep it on reload", async ({
+test("players see only their own character and everyone keeps their view on reload", async ({
   browser,
 }) => {
   const storyteller = await open(browser);
@@ -54,7 +54,6 @@ test("players see only their own character and keep it on reload", async ({
     players.push(page);
   }
 
-  await storyteller.keyboard.press("g");
   for (const [index, role] of ["Drunk", "Imp", "Empath"].entries()) {
     await clickBelowShroud(seats(storyteller).nth(index).locator(".token"));
     await tokenNamed(storyteller, role).click();
@@ -78,4 +77,11 @@ test("players see only their own character and keep it on reload", async ({
   await players[1].reload();
   await expect(players[1].locator(".player.you > .name")).toContainText("Bob");
   await expect(ownRole(players[1])).toHaveText("Imp");
+
+  await storyteller.keyboard.press("g");
+  await expect(storyteller).toHaveTitle(/Town Square/);
+  await storyteller.reload();
+  await expect(seats(storyteller)).toHaveCount(3);
+  await expect(storyteller).toHaveTitle(/Town Square/);
+  await expect(storyteller.locator("#townsquare.public")).toHaveCount(1);
 });

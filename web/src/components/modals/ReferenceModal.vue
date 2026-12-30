@@ -16,7 +16,7 @@
       {{ game.edition.name || t("modals.reference.customScript") }}
     </h3>
     <div
-      v-for="(teamRoles, team) in rolesGrouped"
+      v-for="(teamRoles, team) in game.rolesByTeam"
       :key="team"
       :class="['team', team]"
     >
@@ -81,13 +81,6 @@ import Modal from "./Modal.vue";
 const ui = useUiStore();
 const game = useGameStore();
 const { t } = useI18n();
-
-const rolesGrouped = computed(() =>
-  Object.groupBy(
-    [...game.roles.values()].filter(({ team }) => team !== "traveler"),
-    ({ team }) => team,
-  ),
-);
 
 const playersByRole = computed(() => {
   const players: Partial<Record<string, string[]>> = {};

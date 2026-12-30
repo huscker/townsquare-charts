@@ -1,26 +1,23 @@
-import { TRPCClientError } from "@trpc/client";
-import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
+import type { inferRouterOutputs } from "@trpc/server";
 import type { Unsubscribable } from "@trpc/server/observable";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
+import { ZodError } from "zod";
 import editionsJson from "../../../data/editions.json";
 import fabledJson from "../../../data/fabled.json";
 import jinxesJson from "../../../data/hatred.json";
 import rolesJson from "../../../data/roles.json";
-import type { Script } from "../../../server/src/data.ts";
+import { clean, type Script } from "../../../server/src/data.ts";
 import type { AppRouter } from "../../../server/src/router.ts";
 import { icons } from "../assets.ts";
 import { i18n } from "../i18n/index.ts";
 import { trpc } from "../trpc.ts";
 import { useUiStore } from "./ui.ts";
 
-export type Inputs = inferRouterInputs<AppRouter>;
-type NoteInput = Inputs["seat"]["setNotes"]["notes"][number];
 export type View =
   inferRouterOutputs<AppRouter>["game"]["watch"] extends AsyncIterable<infer T>
     ? T
     : never;
-type Bluffs = Extract<View, { audience: "storyteller" }>["bluffs"];
 
 export type Role = {
   id: string;
@@ -52,7 +49,7 @@ type Edition = {
   roles: string[];
 };
 
-export type Reminder = { id: number; role: string; name: string };
+type Reminder = { id: number; role: string; name: string };
 
 export type Player = {
   id: number;
@@ -68,7 +65,6 @@ export type Player = {
   reminders: Reminder[];
 };
 
-const clean = (id: string) => id.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
 const byId = (roles: Role[]) =>
   new Map(roles.map((role) => [role.id, role] as const));
 
@@ -100,15 +96,16 @@ function customRole(role: Exclude<Script["roles"][number], string>): Role {
 
 export async function alertInvalid(
   prefix: string,
+  reason: string,
   action: () => Promise<void>,
 ) {
   try {
     await action();
   } catch (error) {
-    if (!(error instanceof SyntaxError || error instanceof TRPCClientError)) {
+    if (!(error instanceof SyntaxError || error instanceof ZodError)) {
       throw error;
     }
-    alert(prefix + error.message);
+    alert(prefix + (error instanceof SyntaxError ? error.message : reason));
   }
 }
 
@@ -157,6 +154,12 @@ export const useGameStore = defineStore("game", () => {
       ...(scriptRoles.value ?? []).filter(({ team }) => team === "fabled"),
       ...officialFabled,
     ]),
+  );
+  const rolesByTeam = computed(() =>
+    Object.groupBy(
+      [...roles.value.values()].filter(({ team }) => team !== "traveler"),
+      ({ team }) => team,
+    ),
   );
   const otherTravelers = computed(() =>
     byId(
@@ -296,20 +299,28 @@ export const useGameStore = defineStore("game", () => {
           isReconnecting.value = state === "connecting";
         },
         onError: (error) => {
-          alert(error.message);
+          alert(
+            error.data?.code === "NOT_FOUND"
+              ? i18n.global.t("menu.session.gameNotFound")
+              : error.message,
+          );
           leave();
         },
       },
     );
   }
 
+  function start(gameCode: string) {
+    useUiStore().isPublic = false;
+    watchGame(gameCode);
+  }
+
   async function host() {
-    watchGame((await trpc.game.create.mutate()).code);
+    start((await trpc.game.create.mutate()).code);
   }
 
   function join(gameCode: string) {
-    useUiStore().isPublic = false;
-    watchGame(clean(gameCode));
+    start(clean(gameCode));
   }
 
   function leave() {
@@ -337,81 +348,57 @@ export const useGameStore = defineStore("game", () => {
   const claim = mutate(trpc.seat.claim);
   const vacate = mutate(trpc.seat.vacate);
   const setPronouns = mutate(trpc.seat.setPronouns);
-  const setNotes = mutate(trpc.seat.setNotes);
+  const setGuess = mutate(trpc.note.setGuess);
+  const setSlot = mutate(trpc.note.setSlot);
+  const addNoteReminder = mutate(trpc.note.addReminder);
+  const removeNoteReminder = mutate(trpc.note.removeReminder);
+  const clearNotes = mutate(trpc.note.clear);
   const addSeatReminder = mutate(trpc.reminder.add);
   const removeSeatReminder = mutate(trpc.reminder.remove);
   const update = mutate(trpc.game.update);
+  const setStorytellerBluff = mutate(trpc.game.setBluff);
+  const addFabled = mutate(trpc.game.addFabled);
+  const removeFabled = mutate(trpc.game.removeFabled);
   const setScript = mutate(trpc.game.setScript);
   const assignRoles = mutate(trpc.game.assignRoles);
   const sendCharacters = mutate(trpc.game.sendCharacters);
   const importState = mutate(trpc.game.importState);
 
-  function replaceNote(match: (note: NoteInput) => boolean, note?: NoteInput) {
-    return setNotes({
-      notes: [
-        ...notes.value.filter((existing) => !match(existing)),
-        ...(note ? [note] : []),
-      ],
-    });
-  }
-
   function setRole(player: Player, selected?: Role) {
+    const role = selected?.id ?? null;
     return isStoryteller.value
-      ? updateSeat({ seatId: player.id, set: { role: selected?.id ?? null } })
-      : replaceNote(
-          (note) => note.targetSeatId === player.id && note.name === null,
-          selected && {
-            targetSeatId: player.id,
-            slot: null,
-            role: selected.id,
-            name: null,
-          },
-        );
+      ? updateSeat({ seatId: player.id, set: { role } })
+      : setGuess({ seatId: player.id, role });
   }
 
   function setBluff(index: number, selected?: Role) {
-    const current = view.value;
-    if (current?.audience !== "storyteller") {
-      return replaceNote(
-        (note) => note.slot === index,
-        selected && {
-          targetSeatId: null,
-          slot: index,
-          role: selected.id,
-          name: null,
-        },
-      );
-    }
-    const next: Bluffs = [...current.bluffs];
-    next[index] = selected?.id ?? null;
-    return update({ set: { bluffs: next } });
+    return (isStoryteller.value ? setStorytellerBluff : setSlot)({
+      index,
+      role: selected?.id ?? null,
+    });
   }
 
   function addReminder(
     player: Player,
     reminder: { role: string; name: string },
   ) {
-    return isStoryteller.value
-      ? addSeatReminder({ seatId: player.id, ...reminder })
-      : setNotes({
-          notes: [
-            ...notes.value,
-            { targetSeatId: player.id, slot: null, ...reminder },
-          ],
-        });
+    return (isStoryteller.value ? addSeatReminder : addNoteReminder)({
+      seatId: player.id,
+      ...reminder,
+    });
   }
 
   function removeReminder({ id }: Reminder) {
-    return isStoryteller.value
-      ? removeSeatReminder({ id })
-      : setNotes({ notes: notes.value.filter((note) => note.id !== id) });
+    return (isStoryteller.value ? removeSeatReminder : removeNoteReminder)({
+      id,
+    });
   }
 
   function clearRoles() {
-    return isStoryteller.value ? clearSeatRoles({}) : setNotes({ notes: [] });
+    return (isStoryteller.value ? clearSeatRoles : clearNotes)({});
   }
 
-  if (location.hash.length > 1) join(location.hash.slice(1));
+  if (location.hash.length > 1) watchGame(clean(location.hash.slice(1)));
 
   return {
     code,
@@ -420,6 +407,7 @@ export const useGameStore = defineStore("game", () => {
     isStoryteller,
     edition,
     roles,
+    rolesByTeam,
     fabledRoles,
     otherTravelers,
     jinxed,
@@ -445,6 +433,8 @@ export const useGameStore = defineStore("game", () => {
     vacate,
     setPronouns,
     update,
+    addFabled,
+    removeFabled,
     setScript,
     assignRoles,
     sendCharacters,

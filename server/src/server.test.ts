@@ -17,7 +17,7 @@ test("creates a game and watches it over the WebSocket", async () => {
   const trpc = createTRPCClient<AppRouter>({ links: [wsLink({ client })] });
 
   const created = await trpc.game.create.mutate();
-  expect(created.storytellerId).toBe("storyteller");
+  expect(Object.keys(created)).toEqual(["code"]);
 
   const watched = trpc.game.watch.subscribe({ code: created.code });
   expect((await watched.next()).value).toEqual({
@@ -26,7 +26,7 @@ test("creates a game and watches it over the WebSocket", async () => {
     edition: "tb",
     script: null,
     fabled: [],
-    watchers: 1,
+    otherPlayers: 0,
     bluffs: [null, null, null],
     seats: [],
   });

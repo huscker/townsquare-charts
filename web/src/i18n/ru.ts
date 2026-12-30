@@ -28,6 +28,7 @@ export default {
       copyStorytellerLink: "Скопировать ссылку рассказчика",
       sendCharacters: "Отправить персонажей",
       leaveSession: "Выйти из сессии",
+      gameNotFound: "Такой игры нет.",
     },
     players: {
       title: "Игроки",
@@ -52,7 +53,7 @@ export default {
     },
     tooltips: {
       sessionPlayers:
-        "{count} игрок в сессии | {count} игрока в сессии | {count} игроков в сессии",
+        "{count} другой игрок в сессии | {count} других игрока в сессии | {count} других игроков в сессии",
     },
     prompts: {
       backgroundUrl: "Введите URL фонового изображения",
@@ -61,7 +62,7 @@ export default {
       playerName: "Имя игрока",
     },
     confirms: {
-      distributeRoles: "Отправить назначенных персонажей всем игрокам?",
+      distributeRoles: "Отправить назначенных персонажей всем ЗАНЯТЫМ игрокам?",
       customImages:
         "Разрешить кастомные изображения? Автор вредоносного файла может узнать ваш IP-адрес.",
       randomizeSeats: "Перемешать места случайным образом?",
@@ -108,8 +109,9 @@ export default {
     welcome:
       "Добро пожаловать в (неофициальный) Виртуальный Городской Сквер и Гримуар для Blood on the Clocktower!",
     addPlayers: "Пожалуйста, добавьте игроков через",
+    host: "Пожалуйста, создайте игру через",
     menu: "Меню",
-    addPlayersShortcut: "в правом верхнем углу или нажав",
+    shortcut: "в правом верхнем углу или нажав",
     joinSession: "Вы также можете присоединиться к сессии, нажав",
     footer:
       "Этот проект является бесплатным с открытым исходным кодом, доступен на GitHub. Не аффилирован с The Pandemonium Institute. «Blood on the Clocktower» является торговой маркой Стивена Медуэя и The Pandemonium Institute.",
@@ -146,6 +148,7 @@ export default {
       },
       errors: {
         reading: "Ошибка чтения скрипта: ",
+        invalid: "это не список персонажей.",
         unknown: "Эти персонажи неизвестны и были пропущены: ",
       },
     },
@@ -158,6 +161,8 @@ export default {
       loadState: "Загрузить состояние",
       errors: {
         parseJson: "Не удалось разобрать JSON: ",
+        invalid:
+          "это не сохранённое состояние игры не более чем на {max} игроков.",
       },
     },
     nightOrder: {

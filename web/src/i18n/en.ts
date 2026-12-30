@@ -26,6 +26,7 @@ export default {
       copyStorytellerLink: "Copy storyteller link",
       sendCharacters: "Send Characters",
       leaveSession: "Leave Session",
+      gameNotFound: "This game does not exist.",
     },
     players: {
       title: "Players",
@@ -50,7 +51,7 @@ export default {
     },
     tooltips: {
       sessionPlayers:
-        "{count} player in this session | {count} players in this session",
+        "{count} other player in this session | {count} other players in this session",
     },
     prompts: {
       backgroundUrl: "Enter custom background URL",
@@ -59,7 +60,7 @@ export default {
     },
     confirms: {
       distributeRoles:
-        "Do you want to send the assigned characters to all players?",
+        "Do you want to distribute assigned characters to all SEATED players?",
       customImages:
         "Are you sure you want to allow custom images? A malicious script file author might track your IP address this way.",
       randomizeSeats: "Are you sure you want to randomize seatings?",
@@ -106,8 +107,9 @@ export default {
     welcome:
       "Welcome to the (unofficial) Virtual Town Square and Grimoire for Blood on the Clocktower!",
     addPlayers: "Please add more players through the",
+    host: "Please host a game through the",
     menu: "Menu",
-    addPlayersShortcut: "on the top right or by pressing",
+    shortcut: "on the top right or by pressing",
     joinSession: "You can also join a game session by pressing",
     footer:
       'This project is free and open source and can be found on GitHub. It is not affiliated with The Pandemonium Institute. "Blood on the Clocktower" is a trademark of Steven Medway and The Pandemonium Institute.',
@@ -143,6 +145,7 @@ export default {
       },
       errors: {
         reading: "Error reading custom script: ",
+        invalid: "this is not a list of characters.",
         unknown: "These characters are unknown and were skipped: ",
       },
     },
@@ -155,6 +158,7 @@ export default {
       loadState: "Load State",
       errors: {
         parseJson: "Unable to parse JSON: ",
+        invalid: "this is not a saved game state of up to {max} players.",
       },
     },
     nightOrder: {

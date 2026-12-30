@@ -1,4 +1,5 @@
 import { assert, beforeAll, expect, test } from "vitest";
+import { gameState } from "./data.ts";
 import { type Db, openDb } from "./db.ts";
 import { appRouter } from "./router.ts";
 
@@ -73,7 +74,12 @@ test("every storyteller-only procedure rejects anyone else", async () => {
   const before = await storytellerView(code);
   const player = caller("bob-id");
   const calls = {
-    "game.update": () => player.game.update({ code, set: { edition: "bmr" } }),
+    "game.update": () => player.game.update({ code, edition: "bmr" }),
+    "game.setBluff": () =>
+      player.game.setBluff({ code, index: 0, role: "imp" }),
+    "game.addFabled": () => player.game.addFabled({ code, role: "angel" }),
+    "game.removeFabled": () =>
+      player.game.removeFabled({ code, role: "angel" }),
     "game.setScript": () => player.game.setScript({ code, script: ["imp"] }),
     "game.assignRoles": () => player.game.assignRoles({ code, roles: ["imp"] }),
     "game.sendCharacters": () => player.game.sendCharacters({ code }),
@@ -123,19 +129,27 @@ test("each audience sees only what it may", async () => {
     role: "poisoner",
     name: "Poisoned",
   });
-  await st.game.update({ code, set: { bluffs: ["soldier", "mayor", null] } });
+  await st.game.setBluff({ code, index: 0, role: "soldier" });
+  await st.game.setBluff({ code, index: 1, role: "mayor" });
   await st.game.sendCharacters({ code });
   const annNotes = [
     { targetSeatId: cid, slot: null, role: "baron", name: null },
     { targetSeatId: dee, slot: null, role: "custom", name: "ann suspects" },
     { targetSeatId: null, slot: 0, role: "virgin", name: null },
   ];
-  await caller("ann-id").seat.setNotes({ code, notes: annNotes });
-  await caller("dee-id").seat.setNotes({
+  await caller("ann-id").note.setGuess({ code, seatId: cid, role: "baron" });
+  await caller("ann-id").note.addReminder({
     code,
-    notes: [
-      { targetSeatId: ann, slot: null, role: "saint", name: "dee secret" },
-    ],
+    seatId: dee,
+    role: "custom",
+    name: "ann suspects",
+  });
+  await caller("ann-id").note.setSlot({ code, index: 0, role: "virgin" });
+  await caller("dee-id").note.addReminder({
+    code,
+    seatId: ann,
+    role: "saint",
+    name: "dee secret",
   });
 
   const seat = (
@@ -152,7 +166,13 @@ test("each audience sees only what it may", async () => {
     ghostVoteUsed: false,
     claimed,
   });
-  const shared = { code, edition: "tb", script: null, fabled: [], watchers: 1 };
+  const shared = {
+    code,
+    edition: "tb",
+    script: null,
+    fabled: [],
+    otherPlayers: 0,
+  };
   const publicSeats = [
     { ...seat(ann, 0, "Ann"), role: null },
     { ...seat(bob, 1, "Bob"), role: "gunslinger" },
@@ -166,7 +186,8 @@ test("each audience sees only what it may", async () => {
     reminders: [],
   });
 
-  const stView = await viewOf(storyteller, code);
+  const stView = await storytellerView(code);
+  const [poisoned] = stView.seats[3].reminders;
   expect(stView).toEqual({
     audience: "storyteller",
     ...shared,
@@ -174,32 +195,32 @@ test("each audience sees only what it may", async () => {
     seats: [
       { ...seat(ann, 0, "Ann"), ...storytellerSeat("drunk", "chef") },
       { ...seat(bob, 1, "Bob"), ...storytellerSeat("gunslinger") },
-      { ...seat(cid, 2, "Cid", false), ...storytellerSeat("imp") },
+      {
+        ...seat(cid, 2, "Cid", false),
+        ...storytellerSeat("imp"),
+        deliveredRole: null,
+      },
       {
         ...seat(dee, 3, "Dee"),
         ...storytellerSeat("empath"),
         reminders: [
-          {
-            id: expect.any(Number),
-            seatId: dee,
-            role: "poisoner",
-            name: "Poisoned",
-          },
+          { id: poisoned.id, seatId: dee, role: "poisoner", name: "Poisoned" },
         ],
       },
     ],
   });
 
   const annView = await viewOf("ann-id", code);
+  assert(annView.audience === "player");
   expect(annView).toEqual({
     audience: "player",
     ...shared,
     seats: publicSeats,
     seatId: ann,
     deliveredRole: "chef",
-    notes: annNotes.map((note) => ({
+    notes: annNotes.map((note, index) => ({
       ...note,
-      id: expect.any(Number),
+      id: annView.notes[index].id,
       ownerSeatId: ann,
     })),
   });
@@ -238,12 +259,12 @@ test("move, swap and remove keep roles, reminders and notes on their seats", asy
   }
   await st.reminder.add({ code, seatId: bob, role: "imp", name: "Dead" });
   await caller("ann-id").seat.claim({ code, seatId: ann });
-  await caller("ann-id").seat.setNotes({
+  await caller("ann-id").note.setGuess({ code, seatId: cid, role: "baron" });
+  await caller("ann-id").note.addReminder({
     code,
-    notes: [
-      { targetSeatId: cid, slot: null, role: "baron", name: null },
-      { targetSeatId: bob, slot: null, role: "custom", name: "liar" },
-    ],
+    seatId: bob,
+    role: "custom",
+    name: "liar",
   });
   const order = async () =>
     (await storytellerView(code)).seats.map((seat) => ({
@@ -272,15 +293,16 @@ test("move, swap and remove keep roles, reminders and notes on their seats", asy
 test("watch yields a fresh view after every change", async () => {
   const { code } = await caller(storyteller).game.create();
   const st = await watch(storyteller, code);
-  expect(await st.next()).toMatchObject({ seats: [], watchers: 1 });
+  expect(await st.next()).toMatchObject({ seats: [], otherPlayers: 0 });
   const eve = await watch("eve-id", code);
   expect(await eve.next()).toMatchObject({
     audience: "spectator",
-    watchers: 2,
+    otherPlayers: 0,
   });
-  expect(await st.next()).toMatchObject({ watchers: 2 });
+  expect(await st.next()).toMatchObject({ otherPlayers: 1 });
   const eveAgain = await watch("eve-id", code);
-  expect(await eveAgain.next()).toMatchObject({ watchers: 2 });
+  expect(await eveAgain.next()).toMatchObject({ otherPlayers: 0 });
+  expect(await st.next()).toMatchObject({ otherPlayers: 1 });
   await eveAgain.stop();
 
   await caller(storyteller).seat.add({ code, name: "Ann" });
@@ -371,7 +393,7 @@ test("players claim one seat at a time and vacate their own", async () => {
   } = await gameWithSeats("One", "Two");
   const ann = caller("ann-id");
   const bob = caller("bob-id");
-  await expect(ann.seat.setNotes({ code, notes: [] })).rejects.toMatchObject({
+  await expect(ann.note.clear({ code })).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
   await ann.seat.claim({ code, seatId: one });
@@ -397,7 +419,7 @@ test("importing a storyteller view rebuilds its grimoire", async () => {
   const { code, ids } = await gameWithSeats("Ann", "Bob");
   const st = caller(storyteller);
   await st.game.setScript({ code, script: ["imp", "chef", "doomsayer"] });
-  await st.game.update({ code, set: { bluffs: [null, "chef", null] } });
+  await st.game.setBluff({ code, index: 1, role: "chef" });
   await st.seat.update({
     code,
     seatId: ids[1],
@@ -409,19 +431,9 @@ test("importing a storyteller view rebuilds its grimoire", async () => {
 
   const { code: copy } = await st.game.create();
   await st.game.importState({ code: copy, state: exported });
-  expect(await storytellerView(copy)).toEqual({
-    ...exported,
-    code: copy,
-    seats: exported.seats.map((seat) => ({
-      ...seat,
-      id: expect.any(Number),
-      reminders: seat.reminders.map((reminder) => ({
-        ...reminder,
-        id: expect.any(Number),
-        seatId: expect.any(Number),
-      })),
-    })),
-  });
+  expect(gameState.parse(await storytellerView(copy))).toEqual(
+    gameState.parse(exported),
+  );
 });
 
 test("a game holds at most 20 seats", async () => {
@@ -437,10 +449,9 @@ test("a game holds at most 20 seats", async () => {
 test("removing all players also clears bluffs and fabled", async () => {
   const { code } = await gameWithSeats("Ann", "Bob");
   const st = caller(storyteller);
-  await st.game.update({
-    code,
-    set: { bluffs: ["chef", null, "monk"], fabled: ["doomsayer"] },
-  });
+  await st.game.setBluff({ code, index: 0, role: "chef" });
+  await st.game.setBluff({ code, index: 2, role: "monk" });
+  await st.game.addFabled({ code, role: "doomsayer" });
   await st.seat.removeAll({ code });
   expect(await storytellerView(code)).toMatchObject({
     seats: [],
@@ -465,10 +476,8 @@ test("clearing roles resets characters, statuses, reminders, bluffs and fabled",
   await st.seat.update({ code, seatId: ann, set: { shownRole: "chef" } });
   await st.seat.update({ code, seatId: bob, set: { role: "imp" } });
   await st.reminder.add({ code, seatId: bob, role: "imp", name: "Dead" });
-  await st.game.update({
-    code,
-    set: { bluffs: ["monk", null, null], fabled: ["doomsayer"] },
-  });
+  await st.game.setBluff({ code, index: 0, role: "monk" });
+  await st.game.addFabled({ code, role: "doomsayer" });
   await st.game.sendCharacters({ code });
   await st.seat.clearRoles({ code });
   const cleared = {
@@ -487,4 +496,198 @@ test("clearing roles resets characters, statuses, reminders, bluffs and fabled",
       { id: bob, name: "Bob", claimed: false, ...cleared },
     ],
   });
+});
+
+async function sentGame() {
+  const {
+    code,
+    ids: [ann, bob, cid],
+  } = await gameWithSeats("Ann", "Bob", "Cid");
+  const st = caller(storyteller);
+  await caller("ann-id").seat.claim({ code, seatId: ann });
+  await caller("bob-id").seat.claim({ code, seatId: bob });
+  await st.seat.update({ code, seatId: ann, set: { role: "chef" } });
+  await st.seat.update({ code, seatId: bob, set: { role: "empath" } });
+  await st.seat.update({ code, seatId: cid, set: { role: "imp" } });
+  await st.game.sendCharacters({ code });
+  return { code, ann, bob, cid };
+}
+
+test("characters go to claimed seats and claiming another seat reveals nothing", async () => {
+  const { code, bob, cid } = await sentGame();
+  expect(
+    (await storytellerView(code)).seats.map(
+      ({ deliveredRole }) => deliveredRole,
+    ),
+  ).toEqual(["chef", "empath", null]);
+  const bobber = caller("bob-id");
+  await bobber.seat.claim({ code, seatId: cid });
+  expect(await viewOf("bob-id", code)).toMatchObject({
+    seatId: cid,
+    deliveredRole: null,
+  });
+  await bobber.seat.claim({ code, seatId: bob });
+  expect(await viewOf("bob-id", code)).toMatchObject({
+    seatId: bob,
+    deliveredRole: null,
+  });
+  hidden(await viewOf("bob-id", code), ["chef", "empath", "imp"]);
+});
+
+test("a vacated or emptied seat hands no character to the next player", async () => {
+  const { code, ann, bob } = await sentGame();
+  await caller("ann-id").seat.vacate({ code, seatId: ann });
+  await caller(storyteller).seat.vacate({ code, seatId: bob });
+  await caller("eve-id").seat.claim({ code, seatId: ann });
+  await caller("fay-id").seat.claim({ code, seatId: bob });
+  for (const [playerId, seatId] of [
+    ["eve-id", ann],
+    ["fay-id", bob],
+  ] as const) {
+    const seen = await viewOf(playerId, code);
+    expect(seen).toMatchObject({ seatId, deliveredRole: null });
+    hidden(seen, ["chef", "empath", "imp"]);
+  }
+});
+
+test("importing keeps seated players, their characters and notes", async () => {
+  const { code, ann, bob, cid } = await sentGame();
+  const st = caller(storyteller);
+  await caller("ann-id").note.setGuess({ code, seatId: bob, role: "imp" });
+  await caller("ann-id").note.addReminder({
+    code,
+    seatId: cid,
+    role: "custom",
+    name: "quiet",
+  });
+  await st.reminder.add({ code, seatId: bob, role: "imp", name: "Dead" });
+  const before = await storytellerView(code);
+  const annBefore = await viewOf("ann-id", code);
+  const seatsOf = async () =>
+    (await storytellerView(code)).seats.map(
+      ({ id, name, claimed, deliveredRole }) => [
+        id,
+        name,
+        claimed,
+        deliveredRole,
+      ],
+    );
+  const seatsBefore = await seatsOf();
+
+  await st.game.importState({ code, state: before });
+  expect(gameState.parse(await storytellerView(code))).toEqual(
+    gameState.parse(before),
+  );
+  expect(await seatsOf()).toEqual(seatsBefore);
+  expect(await viewOf("ann-id", code)).toEqual(annBefore);
+
+  await st.game.importState({
+    code,
+    state: { ...before, seats: before.seats.slice(0, 2) },
+  });
+  expect(await seatsOf()).toEqual([
+    [ann, "Ann", true, "chef"],
+    [bob, "Bob", true, "empath"],
+  ]);
+  expect(await viewOf("ann-id", code)).toMatchObject({
+    notes: [{ targetSeatId: bob, role: "imp", name: null }],
+  });
+  await st.game.importState({
+    code,
+    state: {
+      ...before,
+      seats: [
+        ...before.seats.slice(0, 2),
+        {
+          name: "Dee",
+          pronouns: "",
+          role: null,
+          shownRole: null,
+          dead: false,
+          ghostVoteUsed: false,
+          reminders: [],
+        },
+      ],
+    },
+  });
+  const [, , dee] = await seatsOf();
+  expect(dee.slice(1)).toEqual(["Dee", false, null]);
+  expect(dee[0]).not.toBe(cid);
+  await expect(
+    st.game.importState({
+      code,
+      state: {
+        ...before,
+        seats: Array.from({ length: 21 }, () => before.seats[0]),
+      },
+    }),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});
+
+test("note, bluff and fabled edits apply one at a time without losing others", async () => {
+  const {
+    code,
+    ids: [ann, bob, cid],
+  } = await gameWithSeats("Ann", "Bob", "Cid");
+  const st = caller(storyteller);
+  const annie = caller("ann-id");
+  await annie.seat.claim({ code, seatId: ann });
+  await Promise.all([
+    annie.note.setGuess({ code, seatId: bob, role: "imp" }),
+    annie.note.setGuess({ code, seatId: cid, role: "baron" }),
+    annie.note.setSlot({ code, index: 2, role: "mayor" }),
+    annie.note.addReminder({ code, seatId: bob, role: "good", name: "Good" }),
+    st.game.setBluff({ code, index: 0, role: "soldier" }),
+    st.game.setBluff({ code, index: 2, role: "monk" }),
+    st.game.addFabled({ code, role: "angel" }),
+    st.game.addFabled({ code, role: "djinn" }),
+  ]);
+  const notesOf = async () =>
+    (await viewOf("ann-id", code)) as Extract<
+      Awaited<ReturnType<typeof viewOf>>,
+      { audience: "player" }
+    >;
+  expect(
+    (await notesOf()).notes
+      .map(({ targetSeatId, slot, role, name }) => ({
+        targetSeatId,
+        slot,
+        role,
+        name,
+      }))
+      .toSorted((a, b) => a.role.localeCompare(b.role)),
+  ).toEqual([
+    { targetSeatId: cid, slot: null, role: "baron", name: null },
+    { targetSeatId: bob, slot: null, role: "good", name: "Good" },
+    { targetSeatId: bob, slot: null, role: "imp", name: null },
+    { targetSeatId: null, slot: 2, role: "mayor", name: null },
+  ]);
+  const { bluffs, fabled } = await storytellerView(code);
+  expect(bluffs).toEqual(["soldier", null, "monk"]);
+  expect(fabled.toSorted()).toEqual(["angel", "djinn"]);
+
+  await annie.note.setGuess({ code, seatId: bob, role: null });
+  await annie.note.setSlot({ code, index: 2, role: "chef" });
+  const reminderNote = (await notesOf()).notes.find(
+    ({ name }) => name === "Good",
+  );
+  assert(reminderNote);
+  await annie.note.removeReminder({ code, id: reminderNote.id });
+  await expect(
+    caller(storyteller).note.removeReminder({ code, id: reminderNote.id }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(
+    (await notesOf()).notes.map(({ targetSeatId, slot, role }) => ({
+      targetSeatId,
+      slot,
+      role,
+    })),
+  ).toEqual([
+    { targetSeatId: cid, slot: null, role: "baron" },
+    { targetSeatId: null, slot: 2, role: "chef" },
+  ]);
+  await st.game.removeFabled({ code, role: "angel" });
+  expect((await storytellerView(code)).fabled).toEqual(["djinn"]);
+  await annie.note.clear({ code });
+  expect((await notesOf()).notes).toEqual([]);
 });

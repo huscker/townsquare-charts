@@ -5,7 +5,11 @@
     @close="ui.toggleModal('roles')"
   >
     <h3>{{ t("modals.roles.selectCharacters", game.nonTravelers) }}</h3>
-    <ul v-for="(teamRoles, team) in roleSelection" :key="team" class="tokens">
+    <ul
+      v-for="(teamRoles, team) in game.rolesByTeam"
+      :key="team"
+      class="tokens"
+    >
       <li class="count" :class="[team]">
         {{ teamRoles?.reduce((sum, { id }) => sum + selected[id], 0) }} /
         {{ compositions[game.nonTravelers - 5][team] }}
@@ -79,12 +83,6 @@ const { t } = useI18n();
 const selected = ref<Record<string, number>>({});
 const allowMultiple = ref(false);
 
-const roleSelection = computed(() =>
-  Object.groupBy(
-    [...game.roles.values()].filter(({ team }) => team !== "traveler"),
-    ({ team }) => team,
-  ),
-);
 const selectedRoles = computed(() =>
   Object.values(selected.value).reduce((sum, count) => sum + count, 0),
 );
@@ -101,7 +99,7 @@ function selectRandomRoles() {
   const composition = compositions[Math.max(5, game.nonTravelers) - 5];
   for (const [team, count = 0] of Object.entries(composition)) {
     for (let x = 0; x < count; x++) {
-      const available = (roleSelection.value[team] ?? []).filter(
+      const available = (game.rolesByTeam[team] ?? []).filter(
         ({ id }) => !selected.value[id],
       );
       if (available.length) {

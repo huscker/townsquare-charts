@@ -4,8 +4,9 @@ import { isTraveler } from "./data.ts";
 import type { Db } from "./db.ts";
 import { games, notes, reminders, seats } from "./schema.ts";
 
-export async function findGame(db: Db, code: string) {
-  const [game] = await db.select().from(games).where(eq(games.code, code));
+export async function findGame(db: Db, code: string, lock = false) {
+  const query = db.select().from(games).where(eq(games.code, code));
+  const [game] = await (lock ? query.for("update") : query);
   if (!game) throw new TRPCError({ code: "NOT_FOUND" });
   return game;
 }
@@ -32,7 +33,7 @@ export async function view(
   db: Db,
   code: string,
   playerId: string,
-  watchers: number,
+  watching: Set<string>,
 ) {
   const game = await findGame(db, code);
   const seatRows = await orderedSeats(db, game.id);
@@ -41,7 +42,9 @@ export async function view(
     edition: game.edition,
     script: game.script,
     fabled: game.fabled,
-    watchers,
+    otherPlayers: [...watching].filter(
+      (id) => id !== playerId && id !== game.storytellerId,
+    ).length,
   };
   if (game.storytellerId === playerId) {
     const reminderRows = await db
