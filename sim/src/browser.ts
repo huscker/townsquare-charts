@@ -43,26 +43,59 @@ export function control(page: Page, origin: string) {
     shown?.();
   });
 
-  const snapshot = async () =>
-    `Адрес: ${page.url()}\n${await page.ariaSnapshot({ mode: "ai" })}`;
+  let seen = new Set<string>();
+
+  async function snapshot() {
+    const lines = (await page.ariaSnapshot({ mode: "ai" })).split("\n");
+    seen = new Set(lines);
+    return `Адрес: ${page.url()}\n${lines.join("\n")}`;
+  }
+
+  async function changes() {
+    const before = seen;
+    const full = await snapshot();
+    const added = [...seen].filter((line) => !before.has(line));
+    const removed = [...before].filter((line) => !seen.has(line));
+    if (added.length + removed.length > seen.size / 2) return full;
+    if (!added.length && !removed.length) {
+      return `Адрес: ${page.url()}\nСтраница не изменилась.`;
+    }
+    return [
+      `Адрес: ${page.url()}`,
+      "Изменения на странице (+ появилось, - исчезло; весь снимок даёт site_snapshot):",
+      ...removed.map((line) => `- ${line}`),
+      ...added.map((line) => `+ ${line}`),
+    ].join("\n");
+  }
 
   const describe = (opened: Dialog) =>
     `Открыто окно браузера (${opened.type()}): «${opened.message()}». Ответь через site_dialog.`;
 
-  async function settle(start: () => Promise<unknown>) {
+  async function settle(start: () => Promise<unknown>, view = changes) {
     const opened = new Promise<void>((resolve) => (shown = resolve));
     pending ??= Promise.resolve();
     await Promise.race([start().then(() => pending), opened]);
     shown = null;
     if (dialog) return describe(dialog);
     pending = null;
-    await page.waitForTimeout(400);
-    return snapshot();
+    await page.waitForTimeout(150);
+    await page.evaluate(() =>
+      Promise.allSettled(
+        document
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation.effect?.getTiming().iterations !== Infinity,
+          )
+          .map((animation) => animation.finished),
+      ),
+    );
+    return view();
   }
 
-  function act(run: () => Promise<unknown>) {
+  function act(run: () => Promise<unknown>, view = changes) {
     if (dialog) return Promise.resolve(describe(dialog));
-    return settle(async () => (pending = run()));
+    return settle(async () => (pending = run()), view);
   }
 
   return {
@@ -71,7 +104,7 @@ export function control(page: Page, origin: string) {
       if (new URL(url).origin !== origin) {
         throw new Error(`Можно открывать только адреса ${origin}`);
       }
-      return act(() => page.goto(url));
+      return act(() => page.goto(url), snapshot);
     },
     click: (ref: string) => act(() => page.getByRef(ref).click()),
     type: (ref: string, text: string, submit: boolean) =>
