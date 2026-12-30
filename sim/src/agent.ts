@@ -66,6 +66,7 @@ export function createAgent(options: {
 }) {
   const session = randomUUID();
   let started = false;
+  let spent = 0;
   return {
     name: options.name,
     async turn(prompt: string) {
@@ -99,13 +100,16 @@ export function createAgent(options: {
       );
       started = true;
       const result = JSON.parse(output) as Result;
+      const cost = result.total_cost_usd - spent;
+      spent = result.total_cost_usd;
       options.log({
         type: "turn",
         agent: options.name,
         prompt,
         result: result.result,
         error: result.is_error,
-        cost: result.total_cost_usd,
+        cost,
+        total: spent,
         steps: result.num_turns,
         ms: result.duration_ms,
       });
