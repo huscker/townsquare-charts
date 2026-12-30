@@ -18,5 +18,6 @@ export default [
     pluginVue.configs["flat/recommended"],
     vueTsConfigs.recommendedTypeChecked,
     prettier,
+    { rules: { "vue/multi-word-component-names": "off" } },
   ),
 ];

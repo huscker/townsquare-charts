@@ -73,6 +73,20 @@ async function seatIds({ db, game }: GameContext) {
   return (await orderedSeats(db, game.id)).map(({ id }) => id);
 }
 
+function reminderInGame({ db, game }: GameContext) {
+  return inArray(
+    reminders.seatId,
+    db.select({ id: seats.id }).from(seats).where(eq(seats.gameId, game.id)),
+  );
+}
+
+async function clearExtras({ db, game }: GameContext) {
+  await db
+    .update(games)
+    .set({ fabled: [], bluffs: [null, null, null] })
+    .where(eq(games.id, game.id));
+}
+
 function seatIndex(ids: number[], seatId: number) {
   const index = ids.indexOf(seatId);
   if (index < 0) throw new TRPCError({ code: "NOT_FOUND" });
@@ -232,11 +246,11 @@ export const appRouter = t.router({
     add: storytellerProcedure
       .input(z.object({ name: z.string() }))
       .mutation(async ({ ctx, input }) => {
-        await ctx.db.insert(seats).values({
-          gameId: ctx.game.id,
-          name: input.name,
-          position: (await seatIds(ctx)).length,
-        });
+        const position = (await seatIds(ctx)).length;
+        if (position >= 20) throw new TRPCError({ code: "BAD_REQUEST" });
+        await ctx.db
+          .insert(seats)
+          .values({ gameId: ctx.game.id, name: input.name, position });
       }),
     remove: storytellerProcedure
       .input(seatInput)
@@ -298,6 +312,21 @@ export const appRouter = t.router({
     ),
     removeAll: storytellerProcedure.mutation(async ({ ctx }) => {
       await ctx.db.delete(seats).where(eq(seats.gameId, ctx.game.id));
+      await clearExtras(ctx);
+    }),
+    clearRoles: storytellerProcedure.mutation(async ({ ctx }) => {
+      await ctx.db
+        .update(seats)
+        .set({
+          role: null,
+          shownRole: null,
+          deliveredRole: null,
+          dead: false,
+          ghostVoteUsed: false,
+        })
+        .where(eq(seats.gameId, ctx.game.id));
+      await ctx.db.delete(reminders).where(reminderInGame(ctx));
+      await clearExtras(ctx);
     }),
     claim: gameProcedure.input(seatInput).mutation(async ({ ctx, input }) => {
       const seat = await findSeat(ctx, input.seatId);
@@ -374,18 +403,7 @@ export const appRouter = t.router({
       .mutation(async ({ ctx, input }) => {
         const removed = await ctx.db
           .delete(reminders)
-          .where(
-            and(
-              eq(reminders.id, input.id),
-              inArray(
-                reminders.seatId,
-                ctx.db
-                  .select({ id: seats.id })
-                  .from(seats)
-                  .where(eq(seats.gameId, ctx.game.id)),
-              ),
-            ),
-          )
+          .where(and(eq(reminders.id, input.id), reminderInGame(ctx)))
           .returning();
         if (!removed.length) throw new TRPCError({ code: "NOT_FOUND" });
       }),

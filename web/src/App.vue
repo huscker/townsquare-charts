@@ -1,25 +1,296 @@
+<template>
+  <div
+    id="app"
+    :class="{ static: ui.isStatic }"
+    :style="{
+      backgroundImage: ui.background ? `url('${ui.background}')` : '',
+    }"
+  >
+    <video
+      v-if="ui.background.match(/\.(mp4|webm)$/i)"
+      id="background"
+      :src="ui.background"
+      autoplay
+      loop
+    ></video>
+    <transition name="blur">
+      <Intro v-if="!game.players.length"></Intro>
+      <TownInfo v-else></TownInfo>
+    </transition>
+    <TownSquare></TownSquare>
+    <Menu ref="menu"></Menu>
+    <EditionModal />
+    <FabledModal />
+    <RolesModal />
+    <ReferenceModal />
+    <NightOrderModal />
+    <GameStateModal />
+    <Gradients />
+    <span id="version">v{{ version }}</span>
+  </div>
+</template>
+
 <script setup lang="ts">
-import type { inferRouterOutputs } from "@trpc/server";
-import { ref } from "vue";
-import type { AppRouter } from "../../server/src/router.ts";
-import { trpc } from "./trpc.ts";
+import { onKeyStroke, useTitle } from "@vueuse/core";
+import { computed, useTemplateRef } from "vue";
+import { useI18n } from "vue-i18n";
+import { version } from "../../package.json";
+import Gradients from "./components/Gradients.vue";
+import Intro from "./components/Intro.vue";
+import Menu from "./components/Menu.vue";
+import EditionModal from "./components/modals/EditionModal.vue";
+import FabledModal from "./components/modals/FabledModal.vue";
+import GameStateModal from "./components/modals/GameStateModal.vue";
+import NightOrderModal from "./components/modals/NightOrderModal.vue";
+import ReferenceModal from "./components/modals/ReferenceModal.vue";
+import RolesModal from "./components/modals/RolesModal.vue";
+import TownInfo from "./components/TownInfo.vue";
+import TownSquare from "./components/TownSquare.vue";
+import { useGameStore } from "./stores/game.ts";
+import { useUiStore } from "./stores/ui.ts";
 
-type Game =
-  inferRouterOutputs<AppRouter>["game"]["watch"] extends AsyncIterable<infer T>
-    ? T
-    : never;
+const ui = useUiStore();
+const game = useGameStore();
+const { t } = useI18n();
+const menu = useTemplateRef("menu");
 
-const game = ref<Game>();
+useTitle(
+  computed(() => t(ui.isPublic ? "title.townSquare" : "title.grimoire")),
+);
 
-async function create() {
-  const { code } = await trpc.game.create.mutate();
-  for await (const update of trpc.game.watch.subscribe({ code })) {
-    game.value = update;
-  }
-}
+onKeyStroke(
+  ({ key, ctrlKey, metaKey }) => {
+    if (ctrlKey || metaKey) return;
+    switch (key.toLocaleLowerCase()) {
+      case "g":
+        ui.isPublic = !ui.isPublic;
+        break;
+      case "a":
+        menu.value?.addPlayer();
+        break;
+      case "h":
+        menu.value?.hostSession();
+        break;
+      case "j":
+        menu.value?.joinSession();
+        break;
+      case "r":
+        ui.toggleModal("reference");
+        break;
+      case "n":
+        ui.toggleModal("nightOrder");
+        break;
+      case "e":
+        if (game.isStoryteller) ui.toggleModal("edition");
+        break;
+      case "c":
+        if (game.isStoryteller) ui.toggleModal("roles");
+        break;
+      case "escape":
+        ui.toggleModal();
+    }
+  },
+  { eventName: "keyup" },
+);
 </script>
 
-<template>
-  <button @click="create">Create game</button>
-  <p v-if="game">{{ game.code }} {{ game.edition }}</p>
-</template>
+<style lang="scss">
+@use "sass:meta";
+@use "vars" as *;
+
+@font-face {
+  font-family: "Papyrus";
+  src: url("assets/fonts/papyrus.eot");
+  src:
+    url("assets/fonts/papyrus.eot?#iefix") format("embedded-opentype"),
+    url("assets/fonts/papyrus.woff2") format("woff2"),
+    url("assets/fonts/papyrus.woff") format("woff"),
+    url("assets/fonts/papyrus.ttf") format("truetype"),
+    url("assets/fonts/papyrus.svg#PapyrusW01") format("svg");
+}
+
+@font-face {
+  font-family: PiratesBay;
+  src: url("assets/fonts/piratesbay.ttf");
+  font-display: swap;
+}
+
+html,
+body {
+  font-size: 1.2em;
+  line-height: 1.4;
+  background: url("assets/background.jpg") center center;
+  background-size: cover;
+  color: white;
+  height: 100%;
+  font-family: "Roboto Condensed", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  --fa-width: auto;
+}
+
+@include meta.load-css("media");
+
+* {
+  box-sizing: border-box;
+  position: relative;
+}
+
+a {
+  color: $townsfolk;
+  &:hover {
+    color: $demon;
+  }
+}
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+  margin: 0;
+  text-align: center;
+  font-family: PiratesBay, "Lobster", "Roboto Condensed", sans-serif;
+  letter-spacing: 1px;
+  font-weight: normal;
+}
+
+ul {
+  list-style-type: none;
+  margin: 0;
+  padding: 0;
+}
+
+#app {
+  height: 100%;
+  background-position: center center;
+  background-size: cover;
+  display: flex;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+
+  &.static *,
+  &.static *:after,
+  &.static *:before {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+#version {
+  position: absolute;
+  text-align: right;
+  right: 10px;
+  bottom: 10px;
+  font-size: 60%;
+  opacity: 0.5;
+}
+
+.blur-enter-active,
+.blur-leave-active {
+  transition: all 250ms;
+  filter: blur(0);
+}
+.blur-enter-from,
+.blur-leave-to {
+  opacity: 0;
+  filter: blur(20px);
+}
+
+.button-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  .button {
+    margin: 5px 0;
+    border-radius: 0;
+    &:first-child {
+      border-top-left-radius: 15px;
+      border-bottom-left-radius: 15px;
+    }
+    &:last-child {
+      border-top-right-radius: 15px;
+      border-bottom-right-radius: 15px;
+    }
+  }
+}
+.button {
+  padding: 0;
+  border: solid 0.125em transparent;
+  border-radius: 15px;
+  box-shadow:
+    inset 0 1px 1px #9c9c9c,
+    0 0 10px #000;
+  background:
+    radial-gradient(at 0 -15%, rgba(#fff, 0.07) 70%, rgba(#fff, 0) 71%) 0 0/ 80%
+      90% no-repeat content-box,
+    linear-gradient(#4e4e4e, #040404) content-box,
+    linear-gradient(#292929, #010101) border-box;
+  color: white;
+  font-weight: bold;
+  text-shadow: 1px 1px rgba(0, 0, 0, 0.5);
+  line-height: 170%;
+  margin: 5px auto;
+  cursor: pointer;
+  transition: all 200ms;
+  white-space: nowrap;
+  &:hover {
+    color: red;
+  }
+  &.disabled {
+    color: gray;
+    cursor: default;
+    opacity: 0.75;
+  }
+  &:before,
+  &:after {
+    content: " ";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+  }
+  &.townsfolk {
+    background:
+      radial-gradient(
+          at 0 -15%,
+          rgba(255, 255, 255, 0.07) 70%,
+          rgba(255, 255, 255, 0) 71%
+        )
+        0 0/80% 90% no-repeat content-box,
+      linear-gradient(#0031ad, rgba(5, 0, 0, 0.22)) content-box,
+      linear-gradient(#292929, #001142) border-box;
+    box-shadow:
+      inset 0 1px 1px #002c9c,
+      0 0 10px #000;
+    &:hover:not(.disabled) {
+      color: #008cf7;
+    }
+  }
+  &.demon {
+    background:
+      radial-gradient(
+          at 0 -15%,
+          rgba(255, 255, 255, 0.07) 70%,
+          rgba(255, 255, 255, 0) 71%
+        )
+        0 0/80% 90% no-repeat content-box,
+      linear-gradient(#ad0000, rgba(5, 0, 0, 0.22)) content-box,
+      linear-gradient(#292929, #420000) border-box;
+    box-shadow:
+      inset 0 1px 1px #9c0000,
+      0 0 10px #000;
+  }
+}
+
+video#background {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+</style>

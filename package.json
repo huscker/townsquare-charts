@@ -17,7 +17,8 @@
     "lint": "eslint . && prettier --check . && npm run typecheck",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
-    "build": "npm run build -w web"
+    "build": "npm run build -w web",
+    "e2e": "npm run e2e -w web"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

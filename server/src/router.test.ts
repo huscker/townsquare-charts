@@ -87,6 +87,7 @@ test("every storyteller-only procedure rejects anyone else", async () => {
       player.seat.swap({ code, seatId: ann, otherSeatId: bob }),
     "seat.randomize": () => player.seat.randomize({ code }),
     "seat.removeAll": () => player.seat.removeAll({ code }),
+    "seat.clearRoles": () => player.seat.clearRoles({ code }),
     "seat.vacate on another seat": () =>
       player.seat.vacate({ code, seatId: ann }),
     "seat.setPronouns on another seat": () =>
@@ -420,5 +421,70 @@ test("importing a storyteller view rebuilds its grimoire", async () => {
         seatId: expect.any(Number),
       })),
     })),
+  });
+});
+
+test("a game holds at most 20 seats", async () => {
+  const { code } = await gameWithSeats(
+    ...Array.from({ length: 20 }, (_, index) => `Player ${index}`),
+  );
+  await expect(
+    caller(storyteller).seat.add({ code, name: "Extra" }),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  expect((await storytellerView(code)).seats).toHaveLength(20);
+});
+
+test("removing all players also clears bluffs and fabled", async () => {
+  const { code } = await gameWithSeats("Ann", "Bob");
+  const st = caller(storyteller);
+  await st.game.update({
+    code,
+    set: { bluffs: ["chef", null, "monk"], fabled: ["doomsayer"] },
+  });
+  await st.seat.removeAll({ code });
+  expect(await storytellerView(code)).toMatchObject({
+    seats: [],
+    bluffs: [null, null, null],
+    fabled: [],
+  });
+});
+
+test("clearing roles resets characters, statuses, reminders, bluffs and fabled", async () => {
+  const {
+    code,
+    ids: [ann, bob],
+  } = await gameWithSeats("Ann", "Bob");
+  const st = caller(storyteller);
+  await caller("ann-id").seat.claim({ code, seatId: ann });
+  await st.seat.setPronouns({ code, seatId: ann, pronouns: "she" });
+  await st.seat.update({
+    code,
+    seatId: ann,
+    set: { role: "drunk", dead: true, ghostVoteUsed: true },
+  });
+  await st.seat.update({ code, seatId: ann, set: { shownRole: "chef" } });
+  await st.seat.update({ code, seatId: bob, set: { role: "imp" } });
+  await st.reminder.add({ code, seatId: bob, role: "imp", name: "Dead" });
+  await st.game.update({
+    code,
+    set: { bluffs: ["monk", null, null], fabled: ["doomsayer"] },
+  });
+  await st.game.sendCharacters({ code });
+  await st.seat.clearRoles({ code });
+  const cleared = {
+    role: null,
+    shownRole: null,
+    deliveredRole: null,
+    dead: false,
+    ghostVoteUsed: false,
+    reminders: [],
+  };
+  expect(await storytellerView(code)).toMatchObject({
+    bluffs: [null, null, null],
+    fabled: [],
+    seats: [
+      { id: ann, name: "Ann", pronouns: "she", claimed: true, ...cleared },
+      { id: bob, name: "Bob", claimed: false, ...cleared },
+    ],
   });
 });

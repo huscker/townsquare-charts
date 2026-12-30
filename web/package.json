@@ -6,18 +6,27 @@
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "test": "vitest run --environment happy-dom"
+    "test": "vitest run --environment happy-dom --dir src",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-svg-core": "^7.3.1",
+    "@fortawesome/free-brands-svg-icons": "^7.3.1",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
+    "@fortawesome/vue-fontawesome": "^3.3.3",
     "@trpc/client": "^11.37.2",
     "@trpc/server": "^11.37.2",
     "@vueuse/core": "^15.1.0",
-    "vue": "^3.5.48"
+    "pinia": "^4.1.1",
+    "vue": "^3.5.48",
+    "vue-i18n": "^11.7.3"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "happy-dom": "^21.0.4",
+    "sass": "^1.109.0",
     "vite": "^8.4.6",
     "vite-plugin-checker": "^1.2.0",
     "vue-tsc": "^3.4.5"

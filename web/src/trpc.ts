@@ -2,7 +2,12 @@ import { createTRPCClient, createWSClient, wsLink } from "@trpc/client";
 import { useStorage } from "@vueuse/core";
 import type { AppRouter } from "../../server/src/router.ts";
 
-const playerId = useStorage("playerId", crypto.randomUUID());
+export const playerId = useStorage(
+  "playerId",
+  crypto.randomUUID(),
+  localStorage,
+  { flush: "sync" },
+);
 
 export const trpc = createTRPCClient<AppRouter>({
   links: [

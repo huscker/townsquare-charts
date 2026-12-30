@@ -1,3 +1,6 @@
 interface Window {
-  RUNTIME_CONFIG?: { wsUrl?: string; defaultLanguage?: string };
+  RUNTIME_CONFIG?: {
+    wsUrl?: string;
+    defaultLanguage?: import("./i18n/index.ts").Locale;
+  };
 }

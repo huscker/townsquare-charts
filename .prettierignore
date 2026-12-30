@@ -1,5 +1,3 @@
-/src/
-/public/
 /data/
 /server/drizzle/
 /.github/workflows/deploy.yml
