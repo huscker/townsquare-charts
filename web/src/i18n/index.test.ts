@@ -17,6 +17,27 @@ test("russian plurals pick the one, few and many forms", () => {
   ]);
 });
 
+test("the new vote and prompt strings use the three russian forms", () => {
+  i18n.global.locale.value = "ru";
+  expect(
+    [1, 2, 5].flatMap((count) => [
+      i18n.global.t("vote.voteCount", count),
+      i18n.global.t("prompt.players", count),
+      i18n.global.t("prompt.characters", count),
+    ]),
+  ).toEqual([
+    "1 голос за",
+    "Выберите 1 игрока",
+    "Выберите 1 персонажа",
+    "2 голоса за",
+    "Выберите 2 игроков",
+    "Выберите 2 персонажей",
+    "5 голосов за",
+    "Выберите 5 игроков",
+    "Выберите 5 персонажей",
+  ]);
+});
+
 test("english plurals pick the singular only for one", () => {
   i18n.global.locale.value = "en";
   expect(

@@ -1,5 +1,7 @@
+import { isTRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { Unsubscribable } from "@trpc/server/observable";
+import { useNow } from "@vueuse/core";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import { ZodError } from "zod";
@@ -18,6 +20,11 @@ export type View =
   inferRouterOutputs<AppRouter>["game"]["watch"] extends AsyncIterable<infer T>
     ? T
     : never;
+
+export type Nomination = NonNullable<View["nomination"]>;
+type SeatItems = Extract<View, { prompts: unknown }>;
+export type Prompt = SeatItems["prompts"][number];
+export type InfoCard = SeatItems["infoCards"][number];
 
 export type Role = {
   id: string;
@@ -51,8 +58,11 @@ type Edition = {
 
 type Reminder = { id: number; role: string; name: string };
 
+type WithoutCode<T> = T extends unknown ? Omit<T, "code"> : never;
+
 export type Player = {
   id: number;
+  position: number;
   name: string;
   pronouns: string;
   dead: boolean;
@@ -63,6 +73,8 @@ export type Player = {
   shownRole?: Role;
   delivered: boolean;
   reminders: Reminder[];
+  marked: boolean;
+  handUp: boolean;
 };
 
 const byId = (roles: Role[]) =>
@@ -113,11 +125,30 @@ export const useGameStore = defineStore("game", () => {
   const code = ref("");
   const view = shallowRef<View>();
   const isReconnecting = ref(false);
+  const offset = ref(0);
+  const now = useNow();
   let subscription: Unsubscribable | undefined;
 
+  const serverNow = computed(() => now.value.getTime() + offset.value);
   const isStoryteller = computed(() => view.value?.audience === "storyteller");
+  const isVoteHistoryVisible = computed(
+    () => isStoryteller.value || view.value?.voteHistoryVisible === true,
+  );
   const notes = computed(() =>
     view.value?.audience === "player" ? view.value.notes : [],
+  );
+  const prompts = computed(() =>
+    view.value && "prompts" in view.value ? view.value.prompts : [],
+  );
+  const infoCards = computed(() =>
+    view.value && "infoCards" in view.value ? view.value.infoCards : [],
+  );
+  const openPrompt = computed(() =>
+    view.value?.audience === "player"
+      ? view.value.prompts.find(
+          ({ seatIds, roles }) => seatIds === null && roles === null,
+        )
+      : undefined,
   );
 
   const edition = computed<Edition>(
@@ -222,9 +253,16 @@ export const useGameStore = defineStore("game", () => {
 
   const players = computed<Player[]>(() => {
     const current = view.value;
-    if (current?.audience === "storyteller") {
+    if (!current) return [];
+    const state = ({ id }: { id: number }) => ({
+      marked: id === current.markedSeatId,
+      handUp:
+        current.nomination !== null && current.nomination.handsUp.includes(id),
+    });
+    if (current.audience === "storyteller") {
       return current.seats.map((seat) => ({
         ...seat,
+        ...state(seat),
         you: false,
         role: role(seat.role),
         shownRole: role(seat.shownRole),
@@ -233,13 +271,14 @@ export const useGameStore = defineStore("game", () => {
           seat.deliveredRole === (seat.shownRole ?? seat.role),
       }));
     }
-    const own = current?.audience === "player" ? current : undefined;
-    return (current?.seats ?? []).map((seat) => {
+    const own = current.audience === "player" ? current : undefined;
+    return current.seats.map((seat) => {
       const guess = notes.value.find(
         (note) => note.targetSeatId === seat.id && note.name === null,
       );
       return {
         ...seat,
+        ...state(seat),
         you: seat.id === own?.seatId,
         role: role(
           seat.id === own?.seatId
@@ -287,6 +326,24 @@ export const useGameStore = defineStore("game", () => {
     return (role?: Role) => ({ first: first(role), other: other(role) });
   });
 
+  function seatNames(ids: number[]) {
+    return players.value
+      .filter(({ id }) => ids.includes(id))
+      .map(({ name }) => name);
+  }
+
+  function answerNames(answer: {
+    seatIds: number[] | null;
+    roles: string[] | null;
+  }) {
+    return [
+      ...(answer.seatIds ? seatNames(answer.seatIds) : []),
+      ...(answer.roles
+        ? answer.roles.map((id) => localize(role(id), "name"))
+        : []),
+    ];
+  }
+
   function watchGame(gameCode: string) {
     code.value = gameCode;
     location.hash = gameCode;
@@ -294,6 +351,7 @@ export const useGameStore = defineStore("game", () => {
       { code: gameCode },
       {
         onData: (next) => {
+          offset.value = next.now - Date.now();
           view.value = next;
         },
         onConnectionStateChange: ({ state }) => {
@@ -331,12 +389,27 @@ export const useGameStore = defineStore("game", () => {
     location.hash = "";
   }
 
+  function refusal(error: unknown) {
+    if (!isTRPCClientError<AppRouter>(error)) return;
+    const key = `errors.${error.data?.code}`;
+    alert(i18n.global.te(key) ? i18n.global.t(key) : error.message);
+  }
+
   const mutate =
     <I extends { code: string }, O>(procedure: {
       mutate: (input: I) => Promise<O>;
     }) =>
-    (input: Omit<I, "code">) =>
-      procedure.mutate({ ...input, code: code.value } as I);
+    async (input: WithoutCode<I>) => {
+      try {
+        return await procedure.mutate({
+          ...(input as Omit<I, "code">),
+          code: code.value,
+        } as I);
+      } catch (error) {
+        refusal(error);
+        throw error;
+      }
+    };
 
   const addSeat = mutate(trpc.seat.add);
   const removeSeat = mutate(trpc.seat.remove);
@@ -364,6 +437,26 @@ export const useGameStore = defineStore("game", () => {
   const assignRoles = mutate(trpc.game.assignRoles);
   const sendCharacters = mutate(trpc.game.sendCharacters);
   const importState = mutate(trpc.game.importState);
+  const startGame = mutate(trpc.game.start);
+  const nextPhase = mutate(trpc.game.nextPhase);
+  const end = mutate(trpc.game.end);
+  const reveal = mutate(trpc.game.reveal);
+  const newGame = mutate(trpc.game.newGame);
+  const mark = mutate(trpc.game.mark);
+  const nominate = mutate(trpc.nomination.create);
+  const openVote = mutate(trpc.nomination.open);
+  const rejectNomination = mutate(trpc.nomination.reject);
+  const countdown = mutate(trpc.nomination.countdown);
+  const startClock = mutate(trpc.nomination.startClock);
+  const pauseClock = mutate(trpc.nomination.pause);
+  const resumeClock = mutate(trpc.nomination.resume);
+  const resetClock = mutate(trpc.nomination.resetClock);
+  const closeVote = mutate(trpc.nomination.close);
+  const clearHistory = mutate(trpc.nomination.clearHistory);
+  const vote = mutate(trpc.vote.set);
+  const wake = mutate(trpc.prompt.create);
+  const answerPrompt = mutate(trpc.prompt.answer);
+  const sendInfo = mutate(trpc.infoCard.create);
 
   function setRole(player: Player, selected?: Role) {
     const role = selected?.id ?? null;
@@ -405,7 +498,12 @@ export const useGameStore = defineStore("game", () => {
     code,
     view,
     isReconnecting,
+    serverNow,
     isStoryteller,
+    isVoteHistoryVisible,
+    prompts,
+    infoCards,
+    openPrompt,
     edition,
     roles,
     rolesByTeam,
@@ -420,6 +518,8 @@ export const useGameStore = defineStore("game", () => {
     role,
     localize,
     reminderName,
+    seatNames,
+    answerNames,
     host,
     join,
     leave,
@@ -440,6 +540,26 @@ export const useGameStore = defineStore("game", () => {
     assignRoles,
     sendCharacters,
     importState,
+    startGame,
+    nextPhase,
+    end,
+    reveal,
+    newGame,
+    mark,
+    nominate,
+    openVote,
+    rejectNomination,
+    countdown,
+    startClock,
+    pauseClock,
+    resumeClock,
+    resetClock,
+    closeVote,
+    clearHistory,
+    vote,
+    wake,
+    answerPrompt,
+    sendInfo,
     setRole,
     setBluff,
     addReminder,

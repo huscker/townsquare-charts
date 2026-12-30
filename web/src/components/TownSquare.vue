@@ -5,6 +5,7 @@
     :class="{
       public: ui.isPublic,
       spectator: !game.isStoryteller,
+      vote: game.view?.nomination?.status === 'voting',
     }"
   >
     <ul class="circle" :class="['size-' + game.players.length]">
@@ -13,9 +14,12 @@
         :key="player.id"
         :player="player"
         :class="{
-          from: Math.max(swap, move) === index,
+          from: Math.max(swap, move, nominate) === index,
           swap: swap > -1,
           move: move > -1,
+          nominate: nominate > -1,
+          choose: choosing,
+          chosen: choosing && ui.chosenSeats.includes(player.id),
         }"
         @trigger="(method, to) => handleTrigger(index, method, to)"
       ></Player>
@@ -82,16 +86,25 @@
       :player-index="selectedPlayer"
       :is-shown-role="isShownRole"
     ></RoleModal>
+    <WakeModal :player-index="selectedPlayer" />
+    <SendInfoModal
+      v-if="ui.modal === 'sendInfo'"
+      :player-index="selectedPlayer"
+    />
+    <InfoModal :player-index="selectedPlayer" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { type Player as PlayerModel, useGameStore } from "../stores/game.ts";
-import { useUiStore } from "../stores/ui.ts";
+import { toggled, useUiStore } from "../stores/ui.ts";
+import InfoModal from "./modals/InfoModal.vue";
 import ReminderModal from "./modals/ReminderModal.vue";
 import RoleModal from "./modals/RoleModal.vue";
+import SendInfoModal from "./modals/SendInfoModal.vue";
+import WakeModal from "./modals/WakeModal.vue";
 import NightOrder from "./NightOrder.vue";
 import Player, { type Trigger } from "./Player.vue";
 import Token from "./Token.vue";
@@ -103,24 +116,42 @@ const selectedPlayer = ref(0);
 const isShownRole = ref(false);
 const swap = ref(-1);
 const move = ref(-1);
+const nominate = ref(-1);
 const isBluffsOpen = ref(true);
 const isFabledOpen = ref(true);
+const choosing = computed(
+  () => game.openPrompt?.kind === "players" && !game.view?.nomination,
+);
 
 async function removeFabled(role: string) {
   if (game.isStoryteller) await game.removeFabled({ role });
 }
 
+const mayClearSeat = () =>
+  game.view?.phase === "setup" || confirm(t("townSquare.confirms.clearSeat"));
+
 async function claimSeat(index: number) {
   if (game.isStoryteller) return;
   const player = game.players[index];
-  if (player.you) await game.vacate({ seatId: player.id });
-  else if (!player.claimed) await game.claim({ seatId: player.id });
+  if (player.you) {
+    if (mayClearSeat()) await game.vacate({ seatId: player.id });
+  } else if (
+    !player.claimed &&
+    (!game.players.some(({ you }) => you) || mayClearSeat())
+  ) {
+    await game.claim({ seatId: player.id });
+  }
 }
 
-function openReminderModal(index: number) {
-  selectedPlayer.value = index;
-  ui.toggleModal("reminder");
+async function emptySeat(index: number) {
+  if (mayClearSeat()) await game.vacate({ seatId: game.players[index].id });
 }
+
+const openSeatModal =
+  (modal: "reminder" | "wake" | "sendInfo" | "info") => (index: number) => {
+    selectedPlayer.value = index;
+    ui.toggleModal(modal);
+  };
 
 function openRoleModal(index: number, isShown = false) {
   const player: PlayerModel | undefined = game.players[index];
@@ -159,21 +190,63 @@ async function movePlayer(index: number, to?: PlayerModel) {
   else await game.moveSeat({ seatId: from.id, position: index });
 }
 
+async function nominatePlayer(index: number, to?: PlayerModel) {
+  const from = game.players[nominate.value];
+  const selected = nominate.value === index;
+  cancel();
+  if (!to) {
+    if (!selected) nominate.value = index;
+  } else if (game.isStoryteller) {
+    await game.nominate({ nominatorSeatId: from.id, nomineeSeatId: to.id });
+  } else {
+    await game.nominate({ nomineeSeatId: to.id });
+  }
+}
+
+function choosePlayer(index: number) {
+  const prompt = game.openPrompt;
+  if (!choosing.value || !prompt) return;
+  ui.chosenSeats = toggled(
+    ui.chosenSeats,
+    game.players[index].id,
+    prompt.count,
+  );
+}
+
+async function vote(index: number) {
+  const nomination = game.view?.nomination;
+  if (!game.isStoryteller || nomination?.status !== "voting") return;
+  const { id, handUp } = game.players[index];
+  await game.vote({
+    nominationId: nomination.id,
+    seatId: id,
+    handUp: !handUp,
+  });
+}
+
 function cancel() {
   move.value = -1;
   swap.value = -1;
+  nominate.value = -1;
 }
 
 const triggers: Record<Trigger, (index: number, to?: PlayerModel) => unknown> =
   {
     openRoleModal: (index) => openRoleModal(index),
     openShownRoleModal: (index) => openRoleModal(index, true),
-    openReminderModal,
+    openReminderModal: openSeatModal("reminder"),
+    openWakeModal: openSeatModal("wake"),
+    openSendInfoModal: openSeatModal("sendInfo"),
+    openInfoModal: openSeatModal("info"),
     removePlayer,
     swapPlayer,
     movePlayer,
+    nominatePlayer,
+    choosePlayer,
+    vote,
     cancel,
     claimSeat,
+    emptySeat,
   };
 
 function handleTrigger(index: number, method: Trigger, to?: PlayerModel) {
@@ -293,6 +366,16 @@ function handleTrigger(index: number, method: Trigger, to?: PlayerModel) {
 
       $q: math.div($item-count, 4);
       $x: $i - 1;
+      @if $x < $q or $x > $q * 3 {
+        .player > .menu {
+          top: -5px;
+          bottom: auto;
+          &:before {
+            top: 5px;
+            bottom: auto;
+          }
+        }
+      }
       @if $x < $q or ($x >= math.div($item-count, 2) and $x < $q * 3) {
         .player {
           margin-bottom: -10% + 20% * (1 - math.div($x % $q, $q));

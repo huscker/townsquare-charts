@@ -7,6 +7,9 @@
           dead: player.dead,
           'no-vote': player.ghostVoteUsed,
           you: player.you,
+          marked: player.marked,
+          'vote-yes': player.handUp,
+          'vote-lock': voteLocked,
         },
         player.role?.team,
       ]"
@@ -26,6 +29,18 @@
 
       <div class="overlay">
         <font-awesome-icon
+          icon="hand"
+          class="vote"
+          :title="t('vote.handUp')"
+          @click="trigger('vote')"
+        />
+        <font-awesome-icon
+          icon="xmark"
+          class="vote"
+          :title="t('vote.handDown')"
+          @click="trigger('vote')"
+        />
+        <font-awesome-icon
           icon="circle-xmark"
           class="cancel"
           :title="t('player.cancel')"
@@ -43,6 +58,18 @@
           :title="t('player.moveToSeat')"
           @click="trigger('movePlayer', player)"
         />
+        <font-awesome-icon
+          icon="hand-point-right"
+          class="nominate"
+          :title="t('player.nominate')"
+          @click="trigger('nominatePlayer', player)"
+        />
+        <font-awesome-icon
+          icon="hand-pointer"
+          class="choose"
+          :title="t('player.choose')"
+          @click="trigger('choosePlayer')"
+        />
       </div>
 
       <font-awesome-icon
@@ -59,6 +86,15 @@
         :title="t('player.ghostVote')"
         @click="updatePlayer({ ghostVoteUsed: true })"
       />
+
+      <div class="marked">
+        <font-awesome-icon icon="skull" />
+      </div>
+
+      <div v-if="latestPrompt" class="prompt">
+        <font-awesome-icon :icon="answer.length ? 'eye' : 'hourglass-half'" />
+        {{ answer.join(", ") }}
+      </div>
 
       <div
         class="name"
@@ -95,7 +131,7 @@
               <font-awesome-icon icon="circle-xmark" />
               {{ t("player.menu.remove") }}
             </li>
-            <li v-if="player.claimed" @click="emptySeat">
+            <li v-if="player.claimed" @click="trigger('emptySeat')">
               <font-awesome-icon icon="chair" />
               {{ t("player.menu.emptySeat") }}
             </li>
@@ -103,21 +139,45 @@
               <font-awesome-icon icon="masks-theater" />
               {{ t("player.menu.shownRole") }}
             </li>
+            <li v-if="canNominate" @click="trigger('nominatePlayer')">
+              <font-awesome-icon icon="hand-point-right" />
+              {{ t("player.menu.nomination") }}
+            </li>
+            <li @click="trigger('openWakeModal')">
+              <font-awesome-icon icon="bell" />
+              {{ t("player.menu.wake") }}
+            </li>
+            <li @click="trigger('openSendInfoModal')">
+              <font-awesome-icon icon="envelope" />
+              {{ t("player.menu.sendInfo") }}
+            </li>
+            <li @click="trigger('openInfoModal')">
+              <font-awesome-icon icon="clock-rotate-left" />
+              {{ t("player.menu.infoHistory") }}
+            </li>
           </template>
-          <li
-            v-else
-            :class="{ disabled: player.claimed && !player.you }"
-            @click="trigger('claimSeat')"
-          >
-            <font-awesome-icon icon="chair" />
-            <template v-if="!player.claimed">
-              {{ t("player.menu.claimSeat") }}
-            </template>
-            <template v-else-if="player.you">
-              {{ t("player.menu.vacateSeat") }}
-            </template>
-            <template v-else> {{ t("player.menu.seatOccupied") }}</template>
-          </li>
+          <template v-else>
+            <li
+              v-if="player.you && canNominate"
+              @click="trigger('nominatePlayer')"
+            >
+              <font-awesome-icon icon="hand-point-right" />
+              {{ t("player.menu.nominate") }}
+            </li>
+            <li
+              :class="{ disabled: player.claimed && !player.you }"
+              @click="trigger('claimSeat')"
+            >
+              <font-awesome-icon icon="chair" />
+              <template v-if="!player.claimed">
+                {{ t("player.menu.claimSeat") }}
+              </template>
+              <template v-else-if="player.you">
+                {{ t("player.menu.vacateSeat") }}
+              </template>
+              <template v-else> {{ t("player.menu.seatOccupied") }}</template>
+            </li>
+          </template>
         </ul>
       </transition>
     </div>
@@ -153,17 +213,25 @@ export type Trigger =
   | "openRoleModal"
   | "openShownRoleModal"
   | "openReminderModal"
+  | "openWakeModal"
+  | "openSendInfoModal"
+  | "openInfoModal"
   | "removePlayer"
   | "swapPlayer"
   | "movePlayer"
+  | "nominatePlayer"
+  | "choosePlayer"
+  | "vote"
   | "cancel"
-  | "claimSeat";
+  | "claimSeat"
+  | "emptySeat";
 </script>
 
 <script setup lang="ts">
 import { useWindowSize } from "@vueuse/core";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { isLocked } from "../../../server/src/clock.ts";
 import { type Player, useGameStore } from "../stores/game.ts";
 import { useUiStore } from "../stores/ui.ts";
 import NightOrder from "./NightOrder.vue";
@@ -176,6 +244,25 @@ const game = useGameStore();
 const { t } = useI18n();
 const { width, height } = useWindowSize();
 const isMenuOpen = ref(false);
+
+const voteLocked = computed(() => {
+  const nomination = game.view?.nomination;
+  return (
+    nomination?.status === "voting" &&
+    isLocked(nomination.clock, props.player.position, game.serverNow)
+  );
+});
+const canNominate = computed(
+  () => game.view?.phase === "day" && !game.view.nomination,
+);
+const latestPrompt = computed(() =>
+  game.isStoryteller
+    ? game.prompts.findLast(({ seatId }) => seatId === props.player.id)
+    : undefined,
+);
+const answer = computed(() =>
+  latestPrompt.value ? game.answerNames(latestPrompt.value) : [],
+);
 
 const zoom = computed(() => {
   const count = game.players.length;
@@ -215,11 +302,6 @@ async function changeName() {
   const name = prompt(t("player.prompts.rename"), props.player.name);
   isMenuOpen.value = false;
   if (name) await updatePlayer({ name });
-}
-
-async function emptySeat() {
-  isMenuOpen.value = false;
-  await game.vacate({ seatId: props.player.id });
 }
 </script>
 
@@ -412,6 +494,9 @@ async function emptySeat() {
   cursor: pointer;
   &.swap,
   &.move,
+  &.nominate,
+  &.choose,
+  &.vote,
   &.cancel {
     width: 50%;
     height: 60%;
@@ -424,23 +509,111 @@ async function emptySeat() {
       stroke: white;
       fill: url(#default);
     }
-    &:hover * {
+    &:hover *,
+    &.fa-hand * {
       fill: url(#demon);
+    }
+    &.fa-xmark * {
+      fill: url(#townsfolk);
     }
   }
 }
 
-li.from .player .overlay svg.cancel {
+#townsquare.vote .player.vote-yes .overlay svg.vote.fa-hand {
+  opacity: 0.5;
+  transform: scale(1);
+}
+
+#townsquare.vote:not(.spectator)
+  .player:not(.vote-yes):not(.vote-lock)
+  .overlay
+  svg.vote.fa-xmark {
+  opacity: 0.25;
+  transform: scale(1);
+}
+
+#townsquare.vote .player.you.vote-yes .overlay svg.vote.fa-hand,
+#townsquare.vote .player.vote-lock.vote-yes .overlay svg.vote.fa-hand,
+#townsquare.vote .player.vote-lock:not(.vote-yes) .overlay svg.vote.fa-xmark {
+  opacity: 1;
+  transform: scale(1);
+}
+
+#townsquare.vote:not(.spectator) .player .overlay svg.vote {
+  pointer-events: all;
+}
+
+li.from:not(.nominate) .player .overlay svg.cancel {
   opacity: 1;
   transform: scale(1);
   pointer-events: all;
 }
 
 li.swap:not(.from) .player .overlay svg.swap,
-li.move:not(.from) .player .overlay svg.move {
+li.move:not(.from) .player .overlay svg.move,
+li.nominate .player .overlay svg.nominate,
+li.choose .player .overlay svg.choose {
   opacity: 1;
   transform: scale(1);
   pointer-events: all;
+}
+
+li.choose:not(.chosen) .player .overlay svg.choose {
+  opacity: 0.5;
+}
+
+.player .marked {
+  position: absolute;
+  width: 100%;
+  top: 0;
+  filter: drop-shadow(0px 0px 6px black);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 250ms;
+  opacity: 0;
+  &:before {
+    content: " ";
+    padding-top: 100%;
+    display: block;
+  }
+  svg {
+    height: 60%;
+    width: 60%;
+    position: absolute;
+    stroke: white;
+    stroke-width: 15px;
+    path {
+      fill: white;
+    }
+  }
+}
+
+.player.marked .marked {
+  opacity: 0.5;
+}
+
+.player .prompt {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: 150%;
+  padding: 0 6px;
+  font-size: 70%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(0, 0, 0, 0.7);
+  border: 2px solid black;
+  border-radius: 10px;
+  pointer-events: none;
+
+  #townsquare.public & {
+    display: none;
+  }
 }
 
 .player .has-vote {

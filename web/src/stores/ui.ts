@@ -9,11 +9,21 @@ type Modal =
   | "edition"
   | "fabled"
   | "gameState"
+  | "info"
   | "nightOrder"
+  | "prompt"
   | "reference"
   | "reminder"
   | "role"
-  | "roles";
+  | "roles"
+  | "sendInfo"
+  | "voteHistory"
+  | "wake";
+
+export const toggled = <T>(list: T[], item: T, limit = list.length + 1) =>
+  list.includes(item)
+    ? list.filter((entry) => entry !== item)
+    : [...list, item].slice(-limit);
 
 export const useUiStore = defineStore("ui", () => {
   const zoom = useStorage("zoom", 0);
@@ -39,9 +49,14 @@ export const useUiStore = defineStore("ui", () => {
   const isNightOrder = ref(true);
   const isMenuOpen = ref(false);
   const modal = ref<Modal>();
+  const chosenSeats = ref<number[]>([]);
 
   function toggleModal(name?: Modal) {
     modal.value = name === modal.value ? undefined : name;
+  }
+
+  function closeModal(name: Modal) {
+    if (modal.value === name) modal.value = undefined;
   }
 
   function icon(role: Role) {
@@ -61,7 +76,9 @@ export const useUiStore = defineStore("ui", () => {
     isNightOrder,
     isMenuOpen,
     modal,
+    chosenSeats,
     toggleModal,
+    closeModal,
     icon,
   };
 });

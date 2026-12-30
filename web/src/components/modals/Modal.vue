@@ -99,6 +99,10 @@ const isMaximized = ref(false);
     max-height: 100%;
     position: initial;
   }
+
+  h3.title {
+    margin: 0 80px 10px;
+  }
 }
 
 .maximized {

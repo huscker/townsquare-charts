@@ -1,10 +1,20 @@
+import { TRPCClientError } from "@trpc/client";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
+import type { AppRouter } from "../../../server/src/router.ts";
 import { i18n } from "../i18n/index.ts";
 import { useGameStore, type View } from "./game.ts";
 
+const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
+
 vi.mock("../trpc.ts", () => ({
-  trpc: new Proxy({}, { get: (_target, _key, receiver: unknown) => receiver }),
+  trpc: new Proxy(
+    {},
+    {
+      get: (_target, key, receiver: unknown) =>
+        key === "mutate" ? mutate : receiver,
+    },
+  ),
 }));
 
 beforeEach(() => {
@@ -169,4 +179,28 @@ test("reminders are stored in English and shown in the viewer's language", () =>
   expect(names()).toEqual(["Отравлен", "Пьяный", "Lit", "Добро", "watch Bob"]);
   i18n.global.locale.value = "en";
   expect(names()).toEqual(["Poisoned", "Drunk", "Lit", "Good", "watch Bob"]);
+});
+
+test("a refused change alerts a localized reason and still rejects", async () => {
+  const alert = vi.fn();
+  vi.stubGlobal("alert", alert);
+  const game = useGameStore();
+  const reasons = [
+    ["en", "CONFLICT", "This can't be done right now."],
+    ["ru", "FORBIDDEN", "Вам нельзя это делать."],
+  ] as const;
+  for (const [locale, code, reason] of reasons) {
+    i18n.global.locale.value = locale;
+    const refused = new TRPCClientError<AppRouter>(code, {
+      result: {
+        id: 1,
+        error: { message: code, code: -32600, data: { code, httpStatus: 409 } },
+      },
+    });
+    mutate.mockRejectedValueOnce(refused);
+    await expect(game.nominate({ nomineeSeatId: 1 })).rejects.toBe(refused);
+    expect(alert).toHaveBeenLastCalledWith(reason);
+  }
+  i18n.global.locale.value = "en";
+  vi.unstubAllGlobals();
 });

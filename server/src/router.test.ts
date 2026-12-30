@@ -1015,10 +1015,15 @@ test("clock controls count down, start, pause, resume and reset", async () => {
   const st = caller(storyteller);
   await caller("ann-id").nomination.create({ code, nomineeSeatId: bob });
   const { id } = await openNominationOf(code);
-  await expect(st.nomination.startClock({ code, id })).rejects.toMatchObject({
+  for (const call of [st.nomination.startClock, st.nomination.close]) {
+    await expect(call({ code, id })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+  }
+  await st.nomination.open({ code, id });
+  await expect(st.nomination.open({ code, id })).rejects.toMatchObject({
     code: "CONFLICT",
   });
-  await st.nomination.open({ code, id });
   await st.vote.set({ code, nominationId: id, seatId: ann, handUp: true });
   const clock = async () => (await openNominationOf(code)).clock;
   const now = Date.now();
@@ -1281,12 +1286,20 @@ test("a new day clears the mark and every phase change rejects the open nominati
   });
 });
 
-test("revealing shows every role and shown role to players and spectators", async () => {
+test("revealing after the end shows every role and shown role to players and spectators", async () => {
   const { code, ann } = await sentGame();
   const st = caller(storyteller);
   await st.seat.update({ code, seatId: ann, set: { role: "drunk" } });
   await st.seat.update({ code, seatId: ann, set: { shownRole: "chef" } });
   hidden(await viewOf("bob-id", code), ["drunk", "imp"]);
+  await expect(st.game.reveal({ code })).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  await st.game.start({ code });
+  await expect(st.game.reveal({ code })).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  await st.game.end({ code, winner: "evil" });
   await st.game.reveal({ code });
   for (const playerId of ["bob-id", "eve-id"]) {
     const seen = await viewOf(playerId, code);
@@ -1579,6 +1592,8 @@ test("seats cannot be added, removed or reordered during a vote", async () => {
     "seat.move": () => st.seat.move({ code, seatId: ann, position: 2 }),
     "seat.swap": () => st.seat.swap({ code, seatId: ann, otherSeatId: bob }),
     "seat.randomize": () => st.seat.randomize({ code }),
+    "seat.removeAll": () => st.seat.removeAll({ code }),
+    "game.importState": () => st.game.importState({ code, state: before }),
   };
   for (const [name, call] of Object.entries(calls)) {
     await expect(call(), name).rejects.toMatchObject({ code: "CONFLICT" });
@@ -1592,4 +1607,72 @@ test("seats cannot be added, removed or reordered during a vote", async () => {
     ann,
     before.seats[3].id,
   ]);
+});
+
+async function seatWithHistory() {
+  const {
+    code,
+    ids: [ann, bob, cid],
+  } = await seatedGame("Ann", "Bob", "Cid");
+  const st = caller(storyteller);
+  const annie = caller("ann-id");
+  await st.seat.update({ code, seatId: ann, set: { role: "chef" } });
+  await st.game.sendCharacters({ code });
+  await st.prompt.create({ code, seatId: ann, kind: "players", count: 1 });
+  await st.infoCard.create({ code, seatId: ann, text: "for ann only" });
+  const [prompt] = (await storytellerView(code)).prompts;
+  await annie.prompt.answer({ code, id: prompt.id, seatIds: [cid] });
+  await annie.note.setGuess({ code, seatId: cid, role: "imp" });
+  await caller("cid-id").note.addReminder({
+    code,
+    seatId: ann,
+    role: "custom",
+    name: "watch ann",
+  });
+  const cidNotes = (await playerView("cid-id", code)).notes;
+  return { code, ann, bob, cidNotes };
+}
+
+async function expectClean(code: string, playerId: string, seatId: number) {
+  expect(await playerView(playerId, code)).toMatchObject({
+    seatId,
+    deliveredRole: null,
+    notes: [],
+    prompts: [],
+    infoCards: [],
+  });
+  expect(await storytellerView(code)).toMatchObject({
+    prompts: [],
+    infoCards: [],
+  });
+}
+
+test("a player taking over a vacated seat gets none of its old notes, prompts or cards", async () => {
+  const { code, ann, cidNotes } = await seatWithHistory();
+  await caller("ann-id").seat.vacate({ code, seatId: ann });
+  await caller("bob-id").seat.claim({ code, seatId: ann });
+  await expectClean(code, "bob-id", ann);
+  expect((await playerView("cid-id", code)).notes).toEqual(cidNotes);
+  hidden(await viewOf("bob-id", code), ["for ann only"]);
+});
+
+test("a newcomer to a seat the storyteller emptied starts clean", async () => {
+  const { code, ann, cidNotes } = await seatWithHistory();
+  await caller(storyteller).seat.vacate({ code, seatId: ann });
+  await caller("eve-id").seat.claim({ code, seatId: ann });
+  await expectClean(code, "eve-id", ann);
+  expect((await playerView("cid-id", code)).notes).toEqual(cidNotes);
+});
+
+test("claiming the seat you already hold keeps its character, notes, prompts and cards", async () => {
+  const { code, ann } = await seatWithHistory();
+  const before = await playerView("ann-id", code);
+  expect(before).toMatchObject({ deliveredRole: "chef" });
+  expect([
+    before.notes.length,
+    before.prompts.length,
+    before.infoCards.length,
+  ]).toEqual([1, 1, 1]);
+  await caller("ann-id").seat.claim({ code, seatId: ann });
+  expect(await playerView("ann-id", code)).toEqual(before);
 });

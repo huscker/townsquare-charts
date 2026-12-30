@@ -70,6 +70,20 @@
         />
       </span>
     </li>
+    <li v-if="game.view?.winner">
+      <span>
+        <font-awesome-icon icon="trophy" />
+        {{ t(`townInfo.wins.${game.view.winner}`) }}
+      </span>
+    </li>
+    <li v-else-if="game.view?.phase === 'night' || game.view?.phase === 'day'">
+      <span>
+        <font-awesome-icon
+          :icon="game.view.phase === 'night' ? 'cloud-moon' : 'sun'"
+        />
+        {{ t(`townInfo.${game.view.phase}`, { day: game.view.day }) }}
+      </span>
+    </li>
   </ul>
 </template>
 

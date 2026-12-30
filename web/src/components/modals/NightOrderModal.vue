@@ -49,67 +49,38 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { type Player, type Role, useGameStore } from "../../stores/game.ts";
+import { firstNightSteps, otherNightSteps } from "../../nightSteps.ts";
+import { useGameStore } from "../../stores/game.ts";
 import { useUiStore } from "../../stores/ui.ts";
 import Modal from "./Modal.vue";
-
-type Night = "firstNight" | "otherNight";
 
 const ui = useUiStore();
 const game = useGameStore();
 const { t } = useI18n();
 
-const playersWith = (matches: (role: Role) => boolean) =>
-  game.players.filter(({ role }) => role && matches(role));
+const info = (team: "minion" | "demon") => ({
+  name: t(`modals.nightOrder.${team}Info`),
+  reminder: t(`modals.nightOrder.${team}InfoText`),
+});
 
-function info(team: "minion" | "demon", firstNight: number) {
-  return {
-    id: "evil",
-    team,
-    firstNight,
-    name: t(`modals.nightOrder.${team}Info`),
-    firstNightReminder: t(`modals.nightOrder.${team}InfoText`),
-    ability: "",
-    reminders: [],
-    players: playersWith((role) => role.team === team),
-  };
-}
-
-function byNight(night: Night, extra: (Role & { players: Player[] })[]) {
+const nights = computed(() => {
+  const roles = [...game.roles.values()];
   return [
-    ...extra,
-    ...[...game.roles.values()]
-      .map((role) => ({
-        ...role,
-        players: playersWith(({ id }) => id === role.id),
-      }))
-      .filter(
-        (role) =>
-          role[night] && (role.team !== "traveler" || role.players.length),
-      ),
-    ...game.fabled
-      .filter((role) => role[night])
-      .map((role) => ({ ...role, players: [] })),
-  ]
-    .toSorted((a, b) => (a[night] ?? 0) - (b[night] ?? 0))
-    .map((role) => ({ ...role, reminder: role[`${night}Reminder` as const] }));
-}
-
-const nights = computed(() => [
-  {
-    name: "first",
-    title: t("modals.nightOrder.firstNight"),
-    roles: byNight(
-      "firstNight",
-      game.players.length > 6 ? [info("minion", 5), info("demon", 8)] : [],
-    ),
-  },
-  {
-    name: "other",
-    title: t("modals.nightOrder.otherNights"),
-    roles: byNight("otherNight", []),
-  },
-]);
+    {
+      name: "first",
+      title: t("modals.nightOrder.firstNight"),
+      roles: firstNightSteps(roles, game.fabled, game.players, {
+        minion: info("minion"),
+        demon: info("demon"),
+      }),
+    },
+    {
+      name: "other",
+      title: t("modals.nightOrder.otherNights"),
+      roles: otherNightSteps(roles, game.fabled, game.players),
+    },
+  ];
+});
 </script>
 
 <style lang="scss" scoped>

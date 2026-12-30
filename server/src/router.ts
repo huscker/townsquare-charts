@@ -103,11 +103,6 @@ const roleInput = z.object({ role: z.string().nullable() });
 const slotInput = z.object({ index: z.int().min(0).max(2) });
 const idInput = z.object({ id: z.int() });
 
-const occupant = (playerId: string | null) => ({
-  playerId,
-  deliveredRole: null,
-});
-
 async function findSeat({ db, game }: GameContext, seatId: number) {
   const [seat] = await db
     .select()
@@ -125,13 +120,32 @@ async function ownSeat(ctx: GameContext, seatId: number) {
   return seat;
 }
 
-async function callerSeat({ db, game, playerId }: GameContext) {
+async function heldSeat({ db, game, playerId }: GameContext) {
   const [seat] = await db
     .select()
     .from(seats)
     .where(and(eq(seats.gameId, game.id), eq(seats.playerId, playerId)));
+  return seat;
+}
+
+async function callerSeat(ctx: GameContext) {
+  const seat = await heldSeat(ctx);
   if (!seat) throw new TRPCError({ code: "FORBIDDEN" });
   return seat;
+}
+
+async function changeOccupant(
+  { db }: GameContext,
+  seatId: number,
+  playerId: string | null,
+) {
+  await db
+    .update(seats)
+    .set({ playerId, deliveredRole: null })
+    .where(eq(seats.id, seatId));
+  await db.delete(notes).where(eq(notes.ownerSeatId, seatId));
+  await db.delete(prompts).where(eq(prompts.seatId, seatId));
+  await db.delete(infoCards).where(eq(infoCards.seatId, seatId));
 }
 
 async function seatIds({ db, game }: GameContext) {
@@ -388,7 +402,7 @@ export const appRouter = t.router({
     sendCharacters: storytellerProcedure.mutation(({ ctx }) =>
       deliverCharacters(ctx),
     ),
-    importState: storytellerProcedure
+    importState: seatingProcedure
       .input(z.object({ state: gameState }))
       .mutation(async ({ ctx, input }) => {
         const { seats: seatList, ...game } = input.state;
@@ -440,9 +454,10 @@ export const appRouter = t.router({
         requirePhase(ctx, "night", "day");
         await changePhase(ctx, { phase: "ended", winner: input.winner });
       }),
-    reveal: storytellerProcedure.mutation(({ ctx }) =>
-      updateGame(ctx, { revealed: true }),
-    ),
+    reveal: storytellerProcedure.mutation(async ({ ctx }) => {
+      requirePhase(ctx, "ended");
+      await updateGame(ctx, { revealed: true });
+    }),
     newGame: storytellerProcedure.mutation(async ({ ctx }) => {
       await ctx.db
         .delete(nominations)
@@ -537,32 +552,22 @@ export const appRouter = t.router({
     randomize: seatingProcedure.mutation(async ({ ctx }) =>
       reorder(ctx, shuffle(await seatIds(ctx))),
     ),
-    removeAll: storytellerProcedure.mutation(async ({ ctx }) => {
+    removeAll: seatingProcedure.mutation(async ({ ctx }) => {
       await ctx.db.delete(seats).where(eq(seats.gameId, ctx.game.id));
       await clearExtras(ctx);
     }),
     clearRoles: storytellerProcedure.mutation(({ ctx }) => clearRoles(ctx)),
     claim: gameProcedure.input(seatInput).mutation(async ({ ctx, input }) => {
       const seat = await findSeat(ctx, input.seatId);
-      await ctx.db
-        .update(seats)
-        .set(occupant(null))
-        .where(
-          and(eq(seats.gameId, ctx.game.id), eq(seats.playerId, ctx.playerId)),
-        );
-      const claimed = await ctx.db
-        .update(seats)
-        .set(occupant(ctx.playerId))
-        .where(and(eq(seats.id, seat.id), isNull(seats.playerId)))
-        .returning();
-      if (!claimed.length) throw new TRPCError({ code: "CONFLICT" });
+      if (seat.playerId === ctx.playerId) return;
+      if (seat.playerId !== null) throw new TRPCError({ code: "CONFLICT" });
+      const held = await heldSeat(ctx);
+      if (held) await changeOccupant(ctx, held.id, null);
+      await changeOccupant(ctx, seat.id, ctx.playerId);
     }),
     vacate: gameProcedure.input(seatInput).mutation(async ({ ctx, input }) => {
       const seat = await ownSeat(ctx, input.seatId);
-      await ctx.db
-        .update(seats)
-        .set(occupant(null))
-        .where(eq(seats.id, seat.id));
+      await changeOccupant(ctx, seat.id, null);
     }),
     setPronouns: gameProcedure
       .input(seatInput)

@@ -1,7 +1,7 @@
 <template>
   <div
     id="app"
-    :class="{ static: ui.isStatic }"
+    :class="{ static: ui.isStatic, night: game.view?.phase === 'night' }"
     :style="{
       backgroundImage: ui.background ? `url('${ui.background}')` : '',
     }"
@@ -13,8 +13,17 @@
       autoplay
       loop
     ></video>
+    <div class="backdrop"></div>
     <transition name="blur">
       <Intro v-if="!game.players.length"></Intro>
+      <Vote
+        v-else-if="game.view?.nomination"
+        :nomination="game.view.nomination"
+      ></Vote>
+      <PromptPanel
+        v-else-if="game.openPrompt"
+        :prompt="game.openPrompt"
+      ></PromptPanel>
       <TownInfo v-else></TownInfo>
     </transition>
     <TownSquare></TownSquare>
@@ -24,6 +33,9 @@
     <RolesModal />
     <ReferenceModal />
     <NightOrderModal />
+    <VoteHistoryModal />
+    <PromptModal />
+    <InfoPopup />
     <GameStateModal />
     <Gradients />
     <span id="version">v{{ version }}</span>
@@ -41,11 +53,16 @@ import Menu from "./components/Menu.vue";
 import EditionModal from "./components/modals/EditionModal.vue";
 import FabledModal from "./components/modals/FabledModal.vue";
 import GameStateModal from "./components/modals/GameStateModal.vue";
+import InfoPopup from "./components/modals/InfoPopup.vue";
 import NightOrderModal from "./components/modals/NightOrderModal.vue";
+import PromptModal from "./components/modals/PromptModal.vue";
 import ReferenceModal from "./components/modals/ReferenceModal.vue";
 import RolesModal from "./components/modals/RolesModal.vue";
+import VoteHistoryModal from "./components/modals/VoteHistoryModal.vue";
+import PromptPanel from "./components/PromptPanel.vue";
 import TownInfo from "./components/TownInfo.vue";
 import TownSquare from "./components/TownSquare.vue";
+import Vote from "./components/Vote.vue";
 import { useGameStore } from "./stores/game.ts";
 import { useUiStore } from "./stores/ui.ts";
 
@@ -85,6 +102,12 @@ onKeyStroke(
         break;
       case "c":
         if (game.isStoryteller) ui.toggleModal("roles");
+        break;
+      case "v":
+        if (game.isVoteHistoryVisible) ui.toggleModal("voteHistory");
+        break;
+      case "s":
+        menu.value?.switchPhase();
         break;
       case "escape":
         ui.toggleModal();
@@ -128,7 +151,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   padding: 0;
   margin: 0;
-  overflow: hidden;
+  overflow: clip;
   --fa-width: auto;
 }
 
@@ -292,5 +315,46 @@ video#background {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+#app > .backdrop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(1, 22, 46, 1) 50%,
+    rgba(0, 39, 70, 1) 100%
+  );
+  opacity: 0;
+  transition: opacity 1s ease-in-out;
+  &:after {
+    content: " ";
+    display: block;
+    width: 100%;
+    padding-right: 2000px;
+    height: 100%;
+    background: url("assets/clouds.png") repeat;
+    background-size: 2000px auto;
+    animation: move-background 120s linear infinite;
+    opacity: 0.3;
+  }
+}
+
+@keyframes move-background {
+  from {
+    transform: translate3d(-2000px, 0px, 0px);
+  }
+  to {
+    transform: translate3d(0px, 0px, 0px);
+  }
+}
+
+#app.night > .backdrop {
+  opacity: 0.5;
 }
 </style>

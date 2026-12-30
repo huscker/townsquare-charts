@@ -3,13 +3,19 @@
     <img src="/static/apple-icon.png" alt="" class="logo" />
     <div>
       {{ t("intro.welcome") }}
-      {{ game.isStoryteller ? t("intro.addPlayers") : t("intro.host") }}
-      <span class="button" @click="ui.isMenuOpen = !ui.isMenuOpen">
-        <font-awesome-icon icon="gear" /> {{ t("intro.menu") }}
-      </span>
-      {{ t("intro.shortcut") }} <b>{{ game.isStoryteller ? "[A]" : "[H]" }}</b>.
-      <template v-if="!game.isStoryteller">
-        {{ t("intro.joinSession") }} <b>[J]</b>.
+      <template v-if="game.code && !game.isStoryteller">
+        {{ t("intro.waitForPlayers") }}
+      </template>
+      <template v-else>
+        {{ game.isStoryteller ? t("intro.addPlayers") : t("intro.host") }}
+        <span class="button" @click="ui.isMenuOpen = !ui.isMenuOpen">
+          <font-awesome-icon icon="gear" /> {{ t("intro.menu") }}
+        </span>
+        {{ t("intro.shortcut") }}
+        <b>{{ game.isStoryteller ? "[A]" : "[H]" }}</b>.
+        <template v-if="!game.isStoryteller">
+          {{ t("intro.joinSession") }} <b>[J]</b>.
+        </template>
       </template>
       <br />
       <div class="footer">

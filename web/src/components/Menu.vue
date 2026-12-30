@@ -141,7 +141,78 @@
                 {{ t("menu.session.sendCharacters") }}
                 <em><font-awesome-icon icon="masks-theater" /></em>
               </li>
+              <li v-if="game.view?.phase === 'setup'" @click="startGame">
+                {{ t("menu.session.startGame") }}
+                <em><font-awesome-icon icon="moon" /></em>
+              </li>
+              <template v-if="isRunning">
+                <li @click="switchPhase">
+                  {{
+                    game.view?.phase === "night"
+                      ? t("menu.session.switchToDay")
+                      : t("menu.session.switchToNight")
+                  }}
+                  <em>[S]</em>
+                </li>
+                <li
+                  v-for="winner in ['good', 'evil'] as const"
+                  :key="winner"
+                  @click="endGame(winner)"
+                >
+                  {{
+                    t("menu.session.endGame", {
+                      winner: t(`townInfo.wins.${winner}`),
+                    })
+                  }}
+                  <em><font-awesome-icon icon="trophy" /></em>
+                </li>
+              </template>
+              <li
+                v-if="game.view?.phase === 'ended' && !game.view.revealed"
+                @click="reveal"
+              >
+                {{ t("menu.session.reveal") }}
+                <em><font-awesome-icon icon="eye" /></em>
+              </li>
+              <li @click="newGame">
+                {{ t("menu.session.newGame") }}
+                <em><font-awesome-icon icon="arrow-rotate-left" /></em>
+              </li>
+              <li
+                @click="
+                  game.update({
+                    voteHistoryVisible: !game.view?.voteHistoryVisible,
+                  })
+                "
+              >
+                {{ t("menu.session.allowVoteHistory") }}
+                <em>
+                  <font-awesome-icon
+                    :icon="[
+                      'fas',
+                      game.view?.voteHistoryVisible ? 'square-check' : 'square',
+                    ]"
+                  />
+                </em>
+              </li>
+              <li @click="clearVoteHistory">
+                {{ t("menu.session.clearVoteHistory") }}
+                <em><font-awesome-icon icon="trash-can" /></em>
+              </li>
             </template>
+            <li
+              v-if="game.isVoteHistoryVisible"
+              @click="ui.toggleModal('voteHistory')"
+            >
+              {{ t("modals.voteHistory.title") }}<em>[V]</em>
+            </li>
+            <li
+              v-if="game.view?.audience === 'player'"
+              @click="ui.toggleModal('info')"
+            >
+              {{ t("modals.info.mine") }}
+              <em><font-awesome-icon icon="envelope" /></em>
+            </li>
             <li @click="leaveSession">
               {{ t("menu.session.leaveSession") }}
               <em>{{ game.code }}</em>
@@ -231,7 +302,7 @@
 
 <script setup lang="ts">
 import { useClipboard } from "@vueuse/core";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { maxSeats } from "../../../server/src/data.ts";
 import { useGameStore } from "../stores/game.ts";
@@ -243,6 +314,9 @@ const game = useGameStore();
 const { t } = useI18n();
 const { copy } = useClipboard();
 const tab = ref("grimoire");
+const isRunning = computed(
+  () => game.view?.phase === "night" || game.view?.phase === "day",
+);
 
 const link = (query = "") =>
   `${location.origin}${location.pathname}${query}#${game.code}`;
@@ -258,10 +332,40 @@ async function hostSession() {
   await copy(link());
 }
 
-async function distributeRoles() {
-  if (confirm(t("menu.confirms.distributeRoles"))) {
-    await game.sendCharacters({});
-  }
+const confirmed =
+  (key: string, action: () => Promise<unknown>, named = {}) =>
+  async () => {
+    if (confirm(t(key, named))) await action();
+  };
+
+const distributeRoles = confirmed("menu.confirms.distributeRoles", () =>
+  game.sendCharacters({}),
+);
+const startGame = confirmed("menu.confirms.startGame", () =>
+  game.startGame({}),
+);
+const reveal = confirmed("menu.confirms.reveal", () => game.reveal({}));
+const newGame = confirmed("menu.confirms.newGame", () => game.newGame({}));
+const clearVoteHistory = confirmed("menu.confirms.clearVoteHistory", () =>
+  game.clearHistory({}),
+);
+const randomizeSeatings = confirmed("menu.confirms.randomizeSeats", () =>
+  game.randomize({}),
+);
+const clearPlayers = confirmed("menu.confirms.removePlayers", () =>
+  game.removeAll({}),
+);
+const clearRoles = confirmed("menu.confirms.removeRoles", () =>
+  game.clearRoles(),
+);
+
+const endGame = (winner: "good" | "evil") =>
+  confirmed("menu.confirms.endGame", () => game.end({ winner }), {
+    winner: t(`townInfo.wins.${winner}`),
+  })();
+
+async function switchPhase() {
+  if (game.isStoryteller && isRunning.value) await game.nextPhase({});
 }
 
 function imageOptIn() {
@@ -289,19 +393,7 @@ async function addPlayer() {
   if (name) await game.addSeat({ name });
 }
 
-async function randomizeSeatings() {
-  if (confirm(t("menu.confirms.randomizeSeats"))) await game.randomize({});
-}
-
-async function clearPlayers() {
-  if (confirm(t("menu.confirms.removePlayers"))) await game.removeAll({});
-}
-
-async function clearRoles() {
-  if (confirm(t("menu.confirms.removeRoles"))) await game.clearRoles();
-}
-
-defineExpose({ addPlayer, hostSession, joinSession });
+defineExpose({ addPlayer, hostSession, joinSession, switchPhase });
 </script>
 
 <style scoped lang="scss">
@@ -397,12 +489,15 @@ defineExpose({ addPlayer, hostSession, joinSession });
     padding: 0;
     margin: 0;
     flex-direction: column;
-    overflow: hidden;
+    max-height: calc(100dvh - 85px);
+    overflow-x: hidden;
+    overflow-y: auto;
     box-shadow: 0 0 10px black;
     border: 3px solid black;
     border-radius: 10px 0 10px 10px;
 
     li {
+      flex-shrink: 0;
       padding: 2px 5px;
       color: white;
       text-align: left;
