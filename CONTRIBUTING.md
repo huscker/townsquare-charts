@@ -72,7 +72,12 @@ $ npm run build
 
 # Playwright flows, or against a running instance with BASE_URL=https://…
 $ npm run e2e
+
+# a whole game played by Claude agents against a fresh local instance
+$ npm run sim
 ```
+
+`npm run sim` needs the `claude` CLI logged in. It reads the Storyteller's and players' documents from `SIM_DOCS` (`ru/rules-explanation.md`, `ru/rulebook.txt` and `en/trouble-brewing-almanac.txt`), which are not part of the repository. On NixOS, point `SIM_CHROMIUM` at a Chromium binary. Other settings: `SIM_PLAYERS`, `SIM_ST_MODEL`, `SIM_PLAYER_MODEL`, `SIM_ST_EFFORT`, `SIM_PLAYER_EFFORT`, `SIM_ROUNDS`, `SIM_MAX_DAYS`, `SIM_TURN_MS`, `SIM_MCP_PORT`, and `SIM_STOP=setup` to stop once everyone is seated. Each run writes `events.jsonl` and `report.md` under `sim/runs`.
 
 ## Project Structure
 
@@ -85,6 +90,12 @@ $ npm run e2e
   - **`src`**: the tRPC router, the per-player views, the Drizzle schema and the vote clock.
 
   - **`drizzle`**: generated SQL migrations, applied on start.
+
+- **`sim`**: the agent simulation: a Storyteller and players run by `claude`, each in its own browser, talking in a mock chat.
+
+  - **`prompts`**: the Storyteller's and players' system prompts.
+
+  - **`src`**: the coordinator, the chat, the browser and chat tools served over MCP, and the run report.
 
 - **`web`**: the Vue 3 app.
 
