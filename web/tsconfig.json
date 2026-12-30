@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "strict": true,
+    "module": "preserve",
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,

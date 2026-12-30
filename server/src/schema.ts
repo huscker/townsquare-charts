@@ -1,10 +1,65 @@
-import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+import type { Bluffs, Script } from "./data.ts";
 
 export const games = pgTable("games", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   code: text().notNull().unique(),
   storytellerId: text("storyteller_id").notNull(),
+  edition: text().notNull().default("tb"),
+  script: jsonb().$type<Script>(),
+  fabled: jsonb().$type<string[]>().notNull().default([]),
+  bluffs: jsonb().$type<Bluffs>().notNull().default([null, null, null]),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+export const seats = pgTable(
+  "seats",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    name: text().notNull(),
+    pronouns: text().notNull().default(""),
+    playerId: text("player_id"),
+    role: text(),
+    shownRole: text("shown_role"),
+    deliveredRole: text("delivered_role"),
+    dead: boolean().notNull().default(false),
+    ghostVoteUsed: boolean("ghost_vote_used").notNull().default(false),
+  },
+  (seat) => [unique().on(seat.gameId, seat.playerId)],
+);
+
+export const reminders = pgTable("reminders", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  seatId: integer("seat_id")
+    .notNull()
+    .references(() => seats.id, { onDelete: "cascade" }),
+  role: text().notNull(),
+  name: text().notNull(),
+});
+
+export const notes = pgTable("notes", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  ownerSeatId: integer("owner_seat_id")
+    .notNull()
+    .references(() => seats.id, { onDelete: "cascade" }),
+  targetSeatId: integer("target_seat_id").references(() => seats.id, {
+    onDelete: "cascade",
+  }),
+  slot: integer(),
+  role: text().notNull(),
+  name: text(),
 });

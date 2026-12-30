@@ -21,5 +21,5 @@ async function create() {
 
 <template>
   <button @click="create">Create game</button>
-  <p v-if="game">{{ game.code }} {{ game.createdAt }}</p>
+  <p v-if="game">{{ game.code }} {{ game.edition }}</p>
 </template>

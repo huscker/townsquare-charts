@@ -21,8 +21,14 @@ test("creates a game and watches it over the WebSocket", async () => {
 
   const watched = trpc.game.watch.subscribe({ code: created.code });
   expect((await watched.next()).value).toEqual({
+    audience: "storyteller",
     code: created.code,
-    createdAt: expect.any(String),
+    edition: "tb",
+    script: null,
+    fabled: [],
+    watchers: 1,
+    bluffs: [null, null, null],
+    seats: [],
   });
 
   await client.close();
