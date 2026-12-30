@@ -69,18 +69,54 @@ export function writePrompts(
     writeFileSync(file, text);
     files.set(name, file);
   };
-  write(
-    storyteller,
-    fill(template("storyteller"), {
-      ...shared,
-      url,
-      nights,
-      rulebook: read(`${docs}/ru/rulebook.txt`),
-      almanac: read(`${docs}/en/trouble-brewing-almanac.txt`),
-    }),
-  );
+  write(storyteller, fill(template("storyteller"), { ...shared, url, nights }));
   for (const name of players) {
     write(name, fill(template("player"), { ...shared, name }));
   }
   return files;
+}
+
+export function rulesSearch(docs: string) {
+  const paragraphs = [
+    ["правила", read(`${docs}/ru/rulebook.txt`)],
+    ["альманах", read(`${docs}/en/trouble-brewing-almanac.txt`)],
+  ].flatMap(([source, text]) =>
+    text
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
+      .filter((paragraph) => paragraph.length > 40)
+      .map((paragraph) => ({
+        source,
+        paragraph,
+        lower: paragraph.toLowerCase(),
+      })),
+  );
+  return (query: string) => {
+    const stems = query
+      .toLowerCase()
+      .split(/[^\p{L}\d]+/u)
+      .filter((word) => word.length > 2)
+      .map((word) => (word.length > 5 ? word.slice(0, -2) : word));
+    const weights = stems.map((stem) => {
+      const hits = paragraphs.filter(({ lower }) => lower.includes(stem));
+      return hits.length ? Math.log(paragraphs.length / hits.length) : 0;
+    });
+    const found = paragraphs
+      .map((entry) => ({
+        ...entry,
+        score: stems.reduce(
+          (sum, stem, index) =>
+            entry.lower.includes(stem) ? sum + weights[index] : sum,
+          0,
+        ),
+      }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6);
+    return found.length
+      ? found
+          .map(({ source, paragraph }) => `[${source}] ${paragraph}`)
+          .join("\n\n")
+      : "Ничего не найдено.";
+  };
 }

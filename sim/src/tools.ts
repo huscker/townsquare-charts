@@ -23,6 +23,7 @@ function toolsFor(
   chat: Chat,
   names: string[],
   log: Log,
+  search?: (query: string) => string,
 ) {
   const server = new McpServer({ name: "sim", version: "1.0.0" });
   const others = names.filter((other) => other !== name);
@@ -145,6 +146,17 @@ function toolsFor(
         return "Записано, спасибо.";
       }),
   );
+  if (search) {
+    server.registerTool(
+      "rules_search",
+      {
+        description:
+          "Найти в официальных правилах и альманахе Trouble Brewing абзацы по ключевым словам, например «Пьяница», «номинация», «отравлен».",
+        inputSchema: { query: z.string().min(2) },
+      },
+      ({ query }) => call("rules_search", { query }, () => search(query)),
+    );
+  }
   return server;
 }
 
@@ -159,6 +171,8 @@ export function serveTools(
   chat: Chat,
   sites: Map<string, Site>,
   log: Log,
+  storyteller: string,
+  search: (query: string) => string,
 ) {
   const names = [...sites.keys()];
   const http = createServer((request, response) => {
@@ -171,7 +185,14 @@ export function serveTools(
       return;
     }
     void (async () => {
-      const server = toolsFor(name, site, chat, names, log);
+      const server = toolsFor(
+        name,
+        site,
+        chat,
+        names,
+        log,
+        name === storyteller ? search : undefined,
+      );
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
       });

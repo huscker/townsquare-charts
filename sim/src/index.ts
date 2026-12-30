@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createAgent } from "./agent.ts";
 import { control, launch, openPage } from "./browser.ts";
 import { createChat, roomOf } from "./chat.ts";
-import { writePrompts } from "./docs.ts";
+import { rulesSearch, writePrompts } from "./docs.ts";
 import { play } from "./game.ts";
 import { writeReport } from "./report.ts";
 import { startSite, watch } from "./site.ts";
@@ -46,19 +46,16 @@ const pages = await Promise.all(
   ),
 );
 const origin = new URL(site.url).origin;
+const docs = env.SIM_DOCS ?? `${env.HOME}/work/huscker/botc-materials`;
 const tools = serveTools(
   port,
   chat,
   new Map(names.map((name, index) => [name, control(pages[index], origin)])),
   log,
-);
-const prompts = writePrompts(
-  dir,
-  env.SIM_DOCS ?? `${env.HOME}/work/huscker/botc-materials`,
-  site.url,
   storyteller,
-  players,
+  rulesSearch(docs),
 );
+const prompts = writePrompts(dir, docs, site.url, storyteller, players);
 const agents = names.map((name, index) => {
   const mcpFile = `${dir}mcp-${index}.json`;
   writeFileSync(
@@ -80,7 +77,7 @@ const agents = names.map((name, index) => {
     model:
       env[`SIM_${role}_MODEL`] ??
       (index ? "claude-haiku-5-5" : "claude-opus-5-5"),
-    effort: env[`SIM_${role}_EFFORT`] ?? (index ? "medium" : "high"),
+    effort: env[`SIM_${role}_EFFORT`] ?? "medium",
     systemFile,
     mcpFile,
     cwd: `${dir}cwd`,

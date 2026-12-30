@@ -89,6 +89,8 @@ export function createAgent(options: {
           options.mcpFile,
           "--allowedTools",
           "mcp__sim__*",
+          "--autocompact",
+          "100000",
           "--output-format",
           "json",
         ],
