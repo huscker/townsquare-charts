@@ -1,6 +1,6 @@
 # Blood on the Clocktower Grimoire & Town Square
 
-> **Fork note**: This is a fork of [bra1n/townsquare](https://github.com/bra1n/townsquare) with added self-hosting support. For Kubernetes deployment, see the [Helm chart](https://github.com/huscker/charts/tree/main/charts/townsquare) in [huscker/charts](https://github.com/huscker/charts).
+> **Fork note**: This is a fork of [bra1n/townsquare](https://github.com/bra1n/townsquare), rewritten as a server-authoritative game engine. The server keeps every game in Postgres and runs setup, phases, night order, nominations and the vote clock, while the Storyteller decides every status and answer. For Kubernetes deployment, see the [Helm chart](https://github.com/huscker/charts/tree/master/charts/townsquare) in [huscker/charts](https://github.com/huscker/charts).
 
 > :warning: **This project is no longer actively maintained** and will only receive critical bug fixes. :warning:
 

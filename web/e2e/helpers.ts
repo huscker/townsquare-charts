@@ -6,7 +6,9 @@ import {
 } from "@playwright/test";
 
 export async function open(browser: Browser, url = "/") {
-  const page = await (await browser.newContext()).newPage();
+  const context = await browser.newContext();
+  await context.addInitScript(() => localStorage.setItem("language", "en"));
+  const page = await context.newPage();
   await page.goto(url);
   return page;
 }

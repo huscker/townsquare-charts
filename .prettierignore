@@ -1,4 +1,3 @@
 /data/
 /server/drizzle/
-/.github/workflows/deploy.yml
 *.md

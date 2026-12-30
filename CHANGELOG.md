@@ -1,5 +1,21 @@
 # Release Notes
 
+### Version 3.0.0
+- rewrote the app as a server-authoritative game engine: the server keeps every game in Postgres and sends each player only what they may see
+- the storyteller sets every status and gives every answer; the engine runs setup, phases, night order, nominations, the vote clock and the tally
+- players answer night prompts and receive info cards on their own devices, and nominate and vote from their seat
+- the server owns the vote clock (speed, countdown, pause, reset, close), counts the votes and marks the block
+- end game, reveal grimoire and start a new game in the same room
+- player notes are private and stored on the server
+- fixed the Minion info and Demon info positions in the night order
+- Russian plurals; a saved language now wins over the deployment default
+- removed offline mode, "Sync state", "Clear reminders" and the GitHub Pages deploy
+- new stack: TypeScript, Vue 3, Vite, Pinia, VueUse, tRPC over one WebSocket, Drizzle
+- the backend image runs `node server/src/index.ts`; set `DATABASE_URL` to a Postgres database, which is migrated on start
+- game states exported from 2.x can't be imported
+
+---
+
 ### Version 2.17.2
 - translated reminder token texts to Russian (Drunk, Poisoned, Protected, etc.)
 - token name font: Cormorant as Cyrillic fallback (closer to BotC style than Philosopher)

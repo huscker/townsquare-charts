@@ -17,18 +17,16 @@ Before submitting your contribution, please make sure to take a moment and read 
 
 ## Pull Request Guidelines
 
-- The `main` branch is what is currently deployed to the website. All development should be done in dedicated branches.
+- All development should be done in dedicated branches with their Pull Request against `develop`. A `vX.Y.Z` tag on
+  `develop` builds the Docker images and creates a GitHub release from the matching `CHANGELOG.md` section.
 
-- The `develop` branch contains the changes that will be deployed to main next. In order to prepare a release, development
-  branches should have their Pull Request against `develop` and only releases should be merged from `develop` into `main`. 
-
-- Work in the `src` folder and **DO NOT** checkin `dist` in the commits.
+- Work in `web/src` and `server/src` and **DO NOT** checkin `dist` in the commits.
 
 - It's OK to have multiple small commits as you work on the PR - GitHub will automatically squash it before merging.
 
 - If adding a new feature:
   - Provide a convincing reason to add this feature. Ideally, you should open a suggestion issue first before working on it.
-  - Feel free to write a test for it, but so far I didn't have time for that.
+  - Add tests for it: Vitest next to the code, Playwright flows in `web/e2e`.
 
 - If fixing a bug:
   - If you are resolving a special issue, add `(fix #xxxx[,#xxxx])` (#xxxx is the issue id) in your PR title for a better release log, e.g. `update entities encoding/decoding (fix #3899)`.
@@ -39,7 +37,7 @@ Before submitting your contribution, please make sure to take a moment and read 
 
 ## Development Setup
 
-You will need [Node.js](http://nodejs.org) **version 8+** and a Chrome browser.
+You will need [Node.js](http://nodejs.org) **version 24+**.
 
 After cloning the repo, run:
 
@@ -47,23 +45,11 @@ After cloning the repo, run:
 $ npm install
 ```
 
-The development server can be started with `npm run serve`.
+`npm run dev` starts the server on port 8080 and Vite on port 5173, with type checks and ESLint in the browser overlay.
+Without `DATABASE_URL` the server stores games in PGlite under `server/.data`; set `DATABASE_URL` to use Postgres.
+After changing `server/src/schema.ts`, run `npm run generate -w server` to add a migration.
 
-### Deploying to GitHub pages or with a non-root path
-
-Deploying a forked version to GitHub Pages or running your local
-development copy in a sub-path (instead of the web root) will require you to modify
-the `vue.config.js` and configure the path at which the website will be served, as well
-as removing the CNAME file and updating the GitHub pages configuration. Otherwise, your fork
-will think it should be served at clocktower.online instead of \<user\>.github.io/townsquare/.
-
-For example, deploying your forked `townsquare` project to GitHub pages would need the following
-`vue.config.js` changes: 
-```js
-module.exports = {
-  publicPath: process.env.NODE_ENV === "production" ? "/townsquare/" : "/"
-};
-```
+The Docker images are the `frontend` and `backend` targets of the `Dockerfile`.
 
 ### Committing Changes
 
@@ -72,40 +58,56 @@ Commit messages should be verbose enough to allow someone else to follow your ch
 ### Commonly used NPM scripts
 
 ``` bash
-# watch and auto re-build dist/
-$ npm run serve
+# server, web app and type checks with live reload
+$ npm run dev
 
-# build all dist files, including npm packages
+# ESLint, Prettier and type checks
+$ npm run lint
+
+# unit tests
+$ npm test
+
+# production build of the web app
 $ npm run build
 
-# run linting scripts
-$ npm run lint
+# Playwright flows, or against a running instance with BASE_URL=https://…
+$ npm run e2e
 ```
 
 ## Project Structure
 
-- **`dist`**: contains built files for distribution.
+- **`data`**: characters, editions, fabled, jinxes and player counts, shared by the web app and the server.
 
-- **`public`**: static assets and templates that don't need to be built dynamically.
-  
-- **`server`**: NodeJS code for the live session backend server.
+- **`docker`**: the nginx config of the frontend image.
 
-- **`src`**: contains the source code. The codebase is written in ES2015.
+- **`server`**: the game server, written in TypeScript and run by Node directly.
 
-  - **`assets`**: contains all graphical assets like images, fonts, icons, etc.
+  - **`src`**: the tRPC router, the per-player views, the Drizzle schema and the vote clock.
 
-    - **`editions`**: edition logos and icons
+  - **`drizzle`**: generated SQL migrations, applied on start.
 
-    - **`fonts`**: webfonts used on the page
+- **`web`**: the Vue 3 app.
 
-    - **`icons`**: character token icons
-      
-    - **`sounds`**: sound effects used on the page
+  - **`public`**: static assets and `runtime-config.js`, which deployments replace.
 
-  - **`components`**: the internal components used in the project
-  
-    - **`modals`**: the modals have a separate subfolder
+  - **`e2e`**: Playwright tests.
 
-  - **`store`**: the VueX data store and modules
-    
-    - **`modules`**: VueX modules that live in their own namespace
+  - **`src`**: the source code.
+
+    - **`assets`**: contains all graphical assets like images, fonts, icons, etc.
+
+      - **`editions`**: edition logos and icons
+
+      - **`fonts`**: webfonts used on the page
+
+      - **`icons`**: character token icons
+
+      - **`sounds`**: sound effects used on the page
+
+    - **`components`**: the internal components used in the project
+
+      - **`modals`**: the modals have a separate subfolder
+
+    - **`i18n`**: English and Russian strings
+
+    - **`stores`**: the Pinia stores
