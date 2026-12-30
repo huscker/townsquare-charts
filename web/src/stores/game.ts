@@ -246,6 +246,7 @@ export const useGameStore = defineStore("game", () => {
             ? (own.deliveredRole ?? seat.role)
             : (seat.role ?? guess?.role ?? null),
         ),
+        shownRole: role(seat.shownRole),
         delivered: false,
         reminders: notes.value.flatMap((note) =>
           note.targetSeatId === seat.id && note.name !== null

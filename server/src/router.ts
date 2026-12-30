@@ -2,15 +2,23 @@ import { randomBytes, randomInt } from "node:crypto";
 import { EventEmitter, on } from "node:events";
 import { initTRPC, TRPCError } from "@trpc/server";
 import {
+  type AnyColumn,
   and,
+  count,
+  desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
+  ne,
+  or,
   type SQL,
   sql,
 } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
+import { isComplete, isLocked } from "./clock.ts";
 import {
   type Bluffs,
   editionIds,
@@ -22,8 +30,25 @@ import {
   teamOf,
 } from "./data.ts";
 import type { Db } from "./db.ts";
-import { games, notes, reminders, seats } from "./schema.ts";
-import { findGame, orderedSeats, view } from "./view.ts";
+import {
+  games,
+  infoCards,
+  nominations,
+  notes,
+  prompts,
+  reminders,
+  seats,
+  votes,
+} from "./schema.ts";
+import {
+  clockOf,
+  findGame,
+  handsUp,
+  majority,
+  openNomination,
+  orderedSeats,
+  view,
+} from "./view.ts";
 
 const t = initTRPC.context<{ db: Db; playerId: string }>().create();
 const changes = new EventEmitter().setMaxListeners(0);
@@ -34,6 +59,9 @@ type GameContext = {
   playerId: string;
   game: typeof games.$inferSelect;
 };
+
+type Nomination = typeof nominations.$inferSelect;
+type NominationChange = Partial<typeof nominations.$inferInsert>;
 
 const gameProcedure = t.procedure
   .input(z.object({ code: z.string() }))
@@ -49,27 +77,31 @@ const gameProcedure = t.procedure
     return result;
   });
 
+const isStoryteller = ({ game, playerId }: GameContext) =>
+  game.storytellerId === playerId;
+
 const storytellerProcedure = gameProcedure.use(({ ctx, next }) => {
-  if (ctx.game.storytellerId !== ctx.playerId) {
+  if (!isStoryteller(ctx)) {
     throw new TRPCError({ code: "FORBIDDEN" });
   }
   return next();
 });
 
-const noteProcedure = gameProcedure.use(async ({ ctx, next }) => {
-  const [seat] = await ctx.db
-    .select({ id: seats.id })
-    .from(seats)
-    .where(
-      and(eq(seats.gameId, ctx.game.id), eq(seats.playerId, ctx.playerId)),
-    );
-  if (!seat) throw new TRPCError({ code: "FORBIDDEN" });
-  return next({ ctx: { owner: seat.id } });
+const seatingProcedure = storytellerProcedure.use(async ({ ctx, next }) => {
+  if ((await openNomination(ctx.db, ctx.game.id))?.status === "voting") {
+    throw new TRPCError({ code: "CONFLICT" });
+  }
+  return next();
 });
+
+const noteProcedure = gameProcedure.use(async ({ ctx, next }) =>
+  next({ ctx: { owner: (await callerSeat(ctx)).id } }),
+);
 
 const seatInput = z.object({ seatId: z.int() });
 const roleInput = z.object({ role: z.string().nullable() });
 const slotInput = z.object({ index: z.int().min(0).max(2) });
+const idInput = z.object({ id: z.int() });
 
 const occupant = (playerId: string | null) => ({
   playerId,
@@ -87,12 +119,18 @@ async function findSeat({ db, game }: GameContext, seatId: number) {
 
 async function ownSeat(ctx: GameContext, seatId: number) {
   const seat = await findSeat(ctx, seatId);
-  if (
-    seat.playerId !== ctx.playerId &&
-    ctx.game.storytellerId !== ctx.playerId
-  ) {
+  if (seat.playerId !== ctx.playerId && !isStoryteller(ctx)) {
     throw new TRPCError({ code: "FORBIDDEN" });
   }
+  return seat;
+}
+
+async function callerSeat({ db, game, playerId }: GameContext) {
+  const [seat] = await db
+    .select()
+    .from(seats)
+    .where(and(eq(seats.gameId, game.id), eq(seats.playerId, playerId)));
+  if (!seat) throw new TRPCError({ code: "FORBIDDEN" });
   return seat;
 }
 
@@ -100,11 +138,21 @@ async function seatIds({ db, game }: GameContext) {
   return (await orderedSeats(db, game.id)).map(({ id }) => id);
 }
 
-function reminderInGame({ db, game }: GameContext) {
+function seatInGame({ db, game }: GameContext, column: AnyColumn) {
   return inArray(
-    reminders.seatId,
+    column,
     db.select({ id: seats.id }).from(seats).where(eq(seats.gameId, game.id)),
   );
+}
+
+async function removeOne(
+  { db }: GameContext,
+  table: PgTable,
+  match: SQL,
+  scope: SQL,
+) {
+  const removed = await db.delete(table).where(and(match, scope)).returning();
+  if (!removed.length) throw new TRPCError({ code: "NOT_FOUND" });
 }
 
 async function updateGame(
@@ -117,6 +165,79 @@ async function updateGame(
 async function clearExtras(ctx: GameContext) {
   await updateGame(ctx, { fabled: [], bluffs: [null, null, null] });
 }
+
+async function clearRoles(ctx: GameContext) {
+  await ctx.db
+    .update(seats)
+    .set({
+      role: null,
+      shownRole: null,
+      deliveredRole: null,
+      dead: false,
+      ghostVoteUsed: false,
+    })
+    .where(eq(seats.gameId, ctx.game.id));
+  await ctx.db.delete(reminders).where(seatInGame(ctx, reminders.seatId));
+  await clearExtras(ctx);
+}
+
+async function deliverCharacters({ db, game }: GameContext) {
+  await db
+    .update(seats)
+    .set({
+      deliveredRole: sql`coalesce(${seats.shownRole}, ${seats.role})`,
+    })
+    .where(and(eq(seats.gameId, game.id), isNotNull(seats.playerId)));
+}
+
+function requirePhase(
+  { game }: GameContext,
+  ...phases: GameContext["game"]["phase"][]
+) {
+  if (!phases.includes(game.phase)) throw new TRPCError({ code: "CONFLICT" });
+}
+
+async function changePhase(
+  ctx: GameContext,
+  values: Partial<typeof games.$inferInsert>,
+) {
+  const open = await openNomination(ctx.db, ctx.game.id);
+  if (open) await updateNomination(ctx, open.id, { status: "rejected" });
+  await updateGame(ctx, values);
+}
+
+async function findNomination(
+  { db, game }: GameContext,
+  id: number,
+  statuses: Nomination["status"][],
+) {
+  const [nomination] = await db
+    .select()
+    .from(nominations)
+    .where(and(eq(nominations.id, id), eq(nominations.gameId, game.id)));
+  if (!nomination) throw new TRPCError({ code: "NOT_FOUND" });
+  if (!statuses.includes(nomination.status)) {
+    throw new TRPCError({ code: "CONFLICT" });
+  }
+  return nomination;
+}
+
+async function updateNomination(
+  { db }: GameContext,
+  id: number,
+  values: NominationChange,
+) {
+  await db.update(nominations).set(values).where(eq(nominations.id, id));
+}
+
+const nominationChange = (
+  statuses: Nomination["status"][],
+  change: (nomination: Nomination) => NominationChange,
+) =>
+  storytellerProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    const nomination = await findNomination(ctx, input.id, statuses);
+    await updateNomination(ctx, nomination.id, change(nomination));
+  });
 
 async function replaceNote(
   { db, owner }: GameContext & { owner: number },
@@ -185,10 +306,33 @@ export const appRouter = t.router({
         }
       }),
     update: storytellerProcedure
-      .input(z.object({ edition: z.enum(editionIds) }))
-      .mutation(async ({ ctx, input }) => {
-        await updateGame(ctx, { edition: input.edition, script: null });
-      }),
+      .input(
+        z
+          .object({
+            edition: z.enum(editionIds),
+            voteSpeedMs: z.int().min(500),
+            voteHistoryVisible: z.boolean(),
+          })
+          .partial(),
+      )
+      .mutation(
+        async ({
+          ctx,
+          input: { edition, voteSpeedMs, voteHistoryVisible },
+        }) => {
+          if (
+            voteSpeedMs !== undefined &&
+            (await openNomination(ctx.db, ctx.game.id))?.startedAt
+          ) {
+            throw new TRPCError({ code: "CONFLICT" });
+          }
+          const set = { edition, voteSpeedMs, voteHistoryVisible };
+          await updateGame(
+            ctx,
+            edition === undefined ? set : { script: null, ...set },
+          );
+        },
+      ),
     setBluff: storytellerProcedure
       .input(slotInput)
       .input(roleInput)
@@ -241,14 +385,9 @@ export const appRouter = t.router({
             .where(eq(seats.id, targets[index].id));
         }
       }),
-    sendCharacters: storytellerProcedure.mutation(async ({ ctx }) => {
-      await ctx.db
-        .update(seats)
-        .set({
-          deliveredRole: sql`coalesce(${seats.shownRole}, ${seats.role})`,
-        })
-        .where(and(eq(seats.gameId, ctx.game.id), isNotNull(seats.playerId)));
-    }),
+    sendCharacters: storytellerProcedure.mutation(({ ctx }) =>
+      deliverCharacters(ctx),
+    ),
     importState: storytellerProcedure
       .input(z.object({ state: gameState }))
       .mutation(async ({ ctx, input }) => {
@@ -258,7 +397,7 @@ export const appRouter = t.router({
         await ctx.db
           .delete(seats)
           .where(inArray(seats.id, ids.slice(seatList.length)));
-        await ctx.db.delete(reminders).where(reminderInGame(ctx));
+        await ctx.db.delete(reminders).where(seatInGame(ctx, reminders.seatId));
         for (const [
           position,
           { reminders: list, ...seat },
@@ -281,9 +420,57 @@ export const appRouter = t.router({
           }
         }
       }),
+    start: storytellerProcedure.mutation(async ({ ctx }) => {
+      requirePhase(ctx, "setup");
+      await deliverCharacters(ctx);
+      await changePhase(ctx, { phase: "night", day: 1 });
+    }),
+    nextPhase: storytellerProcedure.mutation(async ({ ctx }) => {
+      requirePhase(ctx, "night", "day");
+      await changePhase(
+        ctx,
+        ctx.game.phase === "night"
+          ? { phase: "day", markedSeatId: null }
+          : { phase: "night", day: ctx.game.day + 1 },
+      );
+    }),
+    end: storytellerProcedure
+      .input(z.object({ winner: z.enum(games.winner.enumValues) }))
+      .mutation(async ({ ctx, input }) => {
+        requirePhase(ctx, "night", "day");
+        await changePhase(ctx, { phase: "ended", winner: input.winner });
+      }),
+    reveal: storytellerProcedure.mutation(({ ctx }) =>
+      updateGame(ctx, { revealed: true }),
+    ),
+    newGame: storytellerProcedure.mutation(async ({ ctx }) => {
+      await ctx.db
+        .delete(nominations)
+        .where(eq(nominations.gameId, ctx.game.id));
+      await ctx.db.delete(prompts).where(seatInGame(ctx, prompts.seatId));
+      await ctx.db.delete(infoCards).where(seatInGame(ctx, infoCards.seatId));
+      await clearRoles(ctx);
+      await updateGame(ctx, {
+        phase: "setup",
+        day: 0,
+        winner: null,
+        revealed: false,
+        markedSeatId: null,
+      });
+    }),
+    mark: storytellerProcedure
+      .input(z.object({ seatId: z.int().nullable() }))
+      .mutation(async ({ ctx, input }) => {
+        await updateGame(ctx, {
+          markedSeatId:
+            input.seatId === null
+              ? null
+              : (await findSeat(ctx, input.seatId)).id,
+        });
+      }),
   }),
   seat: t.router({
-    add: storytellerProcedure
+    add: seatingProcedure
       .input(z.object({ name: z.string() }))
       .mutation(async ({ ctx, input }) => {
         const position = (await seatIds(ctx)).length;
@@ -292,7 +479,7 @@ export const appRouter = t.router({
           .insert(seats)
           .values({ gameId: ctx.game.id, name: input.name, position });
       }),
-    remove: storytellerProcedure
+    remove: seatingProcedure
       .input(seatInput)
       .mutation(async ({ ctx, input }) => {
         const seat = await findSeat(ctx, input.seatId);
@@ -325,7 +512,7 @@ export const appRouter = t.router({
           )
           .where(eq(seats.id, seat.id));
       }),
-    move: storytellerProcedure
+    move: seatingProcedure
       .input(seatInput)
       .input(z.object({ position: z.int().min(0) }))
       .mutation(async ({ ctx, input }) => {
@@ -337,7 +524,7 @@ export const appRouter = t.router({
         );
         await reorder(ctx, ids);
       }),
-    swap: storytellerProcedure
+    swap: seatingProcedure
       .input(seatInput)
       .input(z.object({ otherSeatId: z.int() }))
       .mutation(async ({ ctx, input }) => {
@@ -347,27 +534,14 @@ export const appRouter = t.router({
         [ids[a], ids[b]] = [ids[b], ids[a]];
         await reorder(ctx, ids);
       }),
-    randomize: storytellerProcedure.mutation(async ({ ctx }) =>
+    randomize: seatingProcedure.mutation(async ({ ctx }) =>
       reorder(ctx, shuffle(await seatIds(ctx))),
     ),
     removeAll: storytellerProcedure.mutation(async ({ ctx }) => {
       await ctx.db.delete(seats).where(eq(seats.gameId, ctx.game.id));
       await clearExtras(ctx);
     }),
-    clearRoles: storytellerProcedure.mutation(async ({ ctx }) => {
-      await ctx.db
-        .update(seats)
-        .set({
-          role: null,
-          shownRole: null,
-          deliveredRole: null,
-          dead: false,
-          ghostVoteUsed: false,
-        })
-        .where(eq(seats.gameId, ctx.game.id));
-      await ctx.db.delete(reminders).where(reminderInGame(ctx));
-      await clearExtras(ctx);
-    }),
+    clearRoles: storytellerProcedure.mutation(({ ctx }) => clearRoles(ctx)),
     claim: gameProcedure.input(seatInput).mutation(async ({ ctx, input }) => {
       const seat = await findSeat(ctx, input.seatId);
       await ctx.db
@@ -438,14 +612,15 @@ export const appRouter = t.router({
         });
       }),
     removeReminder: noteProcedure
-      .input(z.object({ id: z.int() }))
-      .mutation(async ({ ctx, input }) => {
-        const removed = await ctx.db
-          .delete(notes)
-          .where(and(eq(notes.id, input.id), eq(notes.ownerSeatId, ctx.owner)))
-          .returning();
-        if (!removed.length) throw new TRPCError({ code: "NOT_FOUND" });
-      }),
+      .input(idInput)
+      .mutation(({ ctx, input }) =>
+        removeOne(
+          ctx,
+          notes,
+          eq(notes.id, input.id),
+          eq(notes.ownerSeatId, ctx.owner),
+        ),
+      ),
     clear: noteProcedure.mutation(async ({ ctx }) => {
       await ctx.db.delete(notes).where(eq(notes.ownerSeatId, ctx.owner));
     }),
@@ -461,13 +636,302 @@ export const appRouter = t.router({
           .values({ seatId: seat.id, role: input.role, name: input.name });
       }),
     remove: storytellerProcedure
-      .input(z.object({ id: z.int() }))
+      .input(idInput)
+      .mutation(({ ctx, input }) =>
+        removeOne(
+          ctx,
+          reminders,
+          eq(reminders.id, input.id),
+          seatInGame(ctx, reminders.seatId),
+        ),
+      ),
+  }),
+  nomination: t.router({
+    create: gameProcedure
+      .input(
+        z.object({
+          nominatorSeatId: z.int().optional(),
+          nomineeSeatId: z.int(),
+        }),
+      )
+      .mutation(async ({ ctx, input: { nominatorSeatId, nomineeSeatId } }) => {
+        const byPlayer = nominatorSeatId === undefined;
+        if (!byPlayer && !isStoryteller(ctx)) {
+          throw new TRPCError({ code: "FORBIDDEN" });
+        }
+        const nominator = byPlayer
+          ? await callerSeat(ctx)
+          : await findSeat(ctx, nominatorSeatId);
+        requirePhase(ctx, "day");
+        if (await openNomination(ctx.db, ctx.game.id)) {
+          throw new TRPCError({ code: "CONFLICT" });
+        }
+        const nominee = await findSeat(ctx, nomineeSeatId);
+        const kind = isTraveler(nominee.role, ctx.game.script)
+          ? "exile"
+          : "execution";
+        if (byPlayer) {
+          if (kind === "execution" && nominator.dead) {
+            throw new TRPCError({ code: "FORBIDDEN" });
+          }
+          const [repeat] = await ctx.db
+            .select({ id: nominations.id })
+            .from(nominations)
+            .where(
+              and(
+                eq(nominations.gameId, ctx.game.id),
+                eq(nominations.day, ctx.game.day),
+                ne(nominations.status, "rejected"),
+                or(
+                  eq(nominations.nomineeSeatId, nominee.id),
+                  kind === "execution"
+                    ? and(
+                        eq(nominations.nominatorSeatId, nominator.id),
+                        eq(nominations.kind, "execution"),
+                      )
+                    : undefined,
+                ),
+              ),
+            );
+          if (repeat) throw new TRPCError({ code: "CONFLICT" });
+        }
+        await ctx.db.insert(nominations).values({
+          gameId: ctx.game.id,
+          day: ctx.game.day,
+          nominatorSeatId: nominator.id,
+          nomineeSeatId: nominee.id,
+          kind,
+          status: byPlayer ? "pending" : "voting",
+        });
+      }),
+    open: nominationChange(["pending"], () => ({ status: "voting" })),
+    reject: nominationChange(["pending", "voting"], () => ({
+      status: "rejected",
+    })),
+    countdown: nominationChange(["voting"], () => ({
+      startedAt: new Date(Date.now() + 4000),
+      pausedAt: null,
+    })),
+    startClock: nominationChange(["voting"], () => ({
+      startedAt: new Date(),
+      pausedAt: null,
+    })),
+    pause: nominationChange(["voting"], ({ startedAt, pausedAt }) => {
+      if (!startedAt || pausedAt) throw new TRPCError({ code: "CONFLICT" });
+      return { pausedAt: new Date() };
+    }),
+    resume: nominationChange(["voting"], ({ startedAt, pausedAt }) => {
+      if (!startedAt || !pausedAt) throw new TRPCError({ code: "CONFLICT" });
+      return {
+        startedAt: new Date(
+          startedAt.getTime() + Date.now() - pausedAt.getTime(),
+        ),
+        pausedAt: null,
+      };
+    }),
+    resetClock: nominationChange(["voting"], () => ({
+      startedAt: null,
+      pausedAt: null,
+    })),
+    close: storytellerProcedure
+      .input(idInput)
       .mutation(async ({ ctx, input }) => {
-        const removed = await ctx.db
-          .delete(reminders)
-          .where(and(eq(reminders.id, input.id), reminderInGame(ctx)))
-          .returning();
-        if (!removed.length) throw new TRPCError({ code: "NOT_FOUND" });
+        const nomination = await findNomination(ctx, input.id, ["voting"]);
+        const seatRows = await orderedSeats(ctx.db, ctx.game.id);
+        const clock = clockOf(
+          nomination,
+          seatRows.map(({ id }) => id),
+          ctx.game.voteSpeedMs,
+        );
+        if (!isComplete(clock, Date.now())) {
+          await updateNomination(ctx, nomination.id, { status: "rejected" });
+          return;
+        }
+        const needed = majority(nomination.kind, seatRows);
+        const yes = (await handsUp(ctx.db, nomination.id)).length;
+        if (nomination.kind === "execution" && yes >= needed) {
+          const tally = count(votes.seatId);
+          const [best] = await ctx.db
+            .select({ yes: tally })
+            .from(nominations)
+            .leftJoin(
+              votes,
+              and(
+                eq(votes.nominationId, nominations.id),
+                eq(votes.handUp, true),
+              ),
+            )
+            .where(
+              and(
+                eq(nominations.gameId, ctx.game.id),
+                eq(nominations.day, nomination.day),
+                eq(nominations.kind, "execution"),
+                eq(nominations.status, "closed"),
+              ),
+            )
+            .groupBy(nominations.id)
+            .having(gte(tally, nominations.majority))
+            .orderBy(desc(tally))
+            .limit(1);
+          if (!best || yes > best.yes) {
+            await updateGame(ctx, { markedSeatId: nomination.nomineeSeatId });
+          } else if (yes === best.yes) {
+            await updateGame(ctx, { markedSeatId: null });
+          }
+        }
+        await updateNomination(ctx, nomination.id, {
+          status: "closed",
+          majority: needed,
+        });
+      }),
+    clearHistory: storytellerProcedure.mutation(async ({ ctx }) => {
+      await ctx.db
+        .delete(nominations)
+        .where(
+          and(
+            eq(nominations.gameId, ctx.game.id),
+            inArray(nominations.status, ["closed", "rejected"]),
+          ),
+        );
+    }),
+  }),
+  vote: t.router({
+    set: gameProcedure
+      .input(
+        z.object({
+          nominationId: z.int(),
+          seatId: z.int(),
+          handUp: z.boolean(),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const seat = await ownSeat(ctx, input.seatId);
+        const nomination = await findNomination(ctx, input.nominationId, [
+          "voting",
+        ]);
+        if (!isStoryteller(ctx)) {
+          const ids = await seatIds(ctx);
+          const clock = clockOf(nomination, ids, ctx.game.voteSpeedMs);
+          if (
+            isLocked(clock, seatIndex(ids, seat.id), Date.now()) ||
+            (nomination.kind === "execution" && seat.dead && seat.ghostVoteUsed)
+          ) {
+            throw new TRPCError({ code: "FORBIDDEN" });
+          }
+        }
+        await ctx.db
+          .insert(votes)
+          .values({
+            nominationId: nomination.id,
+            seatId: seat.id,
+            handUp: input.handUp,
+          })
+          .onConflictDoUpdate({
+            target: [votes.nominationId, votes.seatId],
+            set: { handUp: input.handUp },
+          });
+      }),
+  }),
+  prompt: t.router({
+    create: storytellerProcedure
+      .input(seatInput)
+      .input(
+        z.object({
+          kind: z.enum(prompts.kind.enumValues),
+          count: z.int().min(1).max(3),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const seat = await findSeat(ctx, input.seatId);
+        await ctx.db
+          .insert(prompts)
+          .values({ seatId: seat.id, kind: input.kind, count: input.count });
+      }),
+    cancel: storytellerProcedure
+      .input(idInput)
+      .mutation(({ ctx, input }) =>
+        removeOne(
+          ctx,
+          prompts,
+          eq(prompts.id, input.id),
+          seatInGame(ctx, prompts.seatId),
+        ),
+      ),
+    answer: gameProcedure
+      .input(idInput)
+      .input(
+        z.union([
+          z.object({ seatIds: z.array(z.int()) }),
+          z.object({ roles: z.array(z.string()) }),
+        ]),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const [prompt] = await ctx.db
+          .select()
+          .from(prompts)
+          .where(
+            and(eq(prompts.id, input.id), seatInGame(ctx, prompts.seatId)),
+          );
+        if (!prompt) throw new TRPCError({ code: "NOT_FOUND" });
+        await ownSeat(ctx, prompt.seatId);
+        if (!isStoryteller(ctx) && (prompt.seatIds || prompt.roles)) {
+          throw new TRPCError({ code: "CONFLICT" });
+        }
+        const ids = await seatIds(ctx);
+        const items: (number | string)[] =
+          "seatIds" in input ? input.seatIds : input.roles;
+        const known =
+          "seatIds" in input
+            ? prompt.kind === "players" &&
+              input.seatIds.every((id) => ids.includes(id))
+            : prompt.kind === "characters" &&
+              input.roles.every(
+                (role) => teamOf(role, ctx.game.script) !== undefined,
+              );
+        if (
+          !known ||
+          items.length !== prompt.count ||
+          new Set(items).size !== items.length
+        ) {
+          throw new TRPCError({ code: "BAD_REQUEST" });
+        }
+        await ctx.db
+          .update(prompts)
+          .set(
+            "seatIds" in input
+              ? { seatIds: input.seatIds }
+              : { roles: input.roles },
+          )
+          .where(eq(prompts.id, prompt.id));
+      }),
+  }),
+  infoCard: t.router({
+    create: storytellerProcedure
+      .input(seatInput)
+      .input(
+        z
+          .object({
+            text: z.string().min(1),
+            seatIds: z.array(z.int()).min(1),
+            roles: z.array(z.string()).min(1),
+            number: z.int(),
+            yes: z.boolean(),
+          })
+          .partial()
+          .refine((card) =>
+            Object.values(card).some((part) => part !== undefined),
+          ),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const seat = await findSeat(ctx, input.seatId);
+        await ctx.db.insert(infoCards).values({
+          seatId: seat.id,
+          text: input.text,
+          seatIds: input.seatIds,
+          roles: input.roles,
+          number: input.number,
+          yes: input.yes,
+        });
       }),
   }),
 });
