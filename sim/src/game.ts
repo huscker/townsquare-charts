@@ -47,7 +47,7 @@ export async function play(options: {
   async function vote(nomination: Nomination) {
     const nominee = seatName(nomination.nomineeSeatId);
     await storyteller.turn(
-      `${seatName(nomination.nominatorSeatId)} номинирует ${nominee}. Дай обоим слово на площади и открой голосование на сайте или отклони номинацию, если она против правил.`,
+      `${seatName(nomination.nominatorSeatId)} номинирует ${nominee}. Дай обоим слово на площади. Если номинацию внесли по ошибке или она против правил, отмени её на сайте.`,
     );
     if (view()?.nomination?.status !== "voting") return;
     await everyone(
@@ -64,12 +64,13 @@ export async function play(options: {
     );
     for (let count = 0; count < 3 && phase() === "day"; count++) {
       await everyone(
-        `Идут номинации дня ${day}. Если хочешь номинировать кого-то на казнь, сделай это на сайте и коротко объясни на площади почему.`,
+        `Идут номинации дня ${day}. Если хочешь номинировать кого-то на казнь, скажи об этом на площади и коротко объясни почему.`,
+      );
+      await storyteller.turn(
+        "Прочитай площадь. Если кто-то номинировал по правилам, внеси на сайт одну номинацию от его имени. Если номинаций нет, ничего не вноси.",
       );
       const nomination = view()?.nomination;
-      if (!nomination || !["pending", "voting"].includes(nomination.status)) {
-        return;
-      }
+      if (nomination?.status !== "voting") return;
       await vote(nomination);
     }
   }
