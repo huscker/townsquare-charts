@@ -853,6 +853,26 @@ async function decide(
   await st.nomination.close({ code, id });
 }
 
+test("closing an execution vote spends the ghost votes of dead voters", async () => {
+  const {
+    code,
+    ids: [ann, bob, cid, dee],
+  } = await dayGame("Ann", "Bob", "Cid", "Dee");
+  const st = caller(storyteller);
+  await st.seat.update({ code, seatId: ann, set: { dead: true } });
+  await st.seat.update({ code, seatId: cid, set: { dead: true } });
+  await st.seat.update({ code, seatId: dee, set: { role: "gunslinger" } });
+  const ghostVotes = async () =>
+    (await storytellerView(code)).seats.map(
+      ({ ghostVoteUsed }) => ghostVoteUsed,
+    );
+
+  await decide(code, cid, dee, [ann]);
+  expect(await ghostVotes()).toEqual([false, false, false, false]);
+  await decide(code, bob, cid, [ann, bob]);
+  expect(await ghostVotes()).toEqual([true, false, false, false]);
+});
+
 test("players nominate by day, once per day each way, and the storyteller skips those limits", async () => {
   const {
     code,
@@ -1414,7 +1434,14 @@ test("players see only their own prompts and info cards, spectators none", async
       count: 1,
     },
   ]);
-  const blank = { text: null, seatIds: [], roles: [], number: null, yes: null };
+  const blank = {
+    text: null,
+    seatIds: [],
+    roles: [],
+    number: null,
+    yes: null,
+    seen: false,
+  };
   expect(infoCards).toEqual([
     {
       ...generated(infoCards[0]),
@@ -1442,6 +1469,17 @@ test("players see only their own prompts and info cards, spectators none", async
   expect(spectatorView).not.toHaveProperty("prompts");
   expect(spectatorView).not.toHaveProperty("infoCards");
   hidden(spectatorView, ["ann first", "bob secret"]);
+
+  await expect(
+    caller(storyteller).infoCard.see({ code, id: infoCards[0].id }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(
+    caller("bob-id").infoCard.see({ code, id: infoCards[0].id }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await caller("ann-id").infoCard.see({ code, id: infoCards[0].id });
+  expect(
+    (await storytellerView(code)).infoCards.map(({ seen }) => seen),
+  ).toEqual([true, false, false]);
 });
 
 test("prompt answers need exactly the asked number of distinct known items", async () => {

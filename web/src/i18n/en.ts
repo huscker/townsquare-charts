@@ -96,6 +96,7 @@ export default {
     claimed: "A player sits here",
     yourSeat: "Your seat",
     addReminder: "Add a reminder",
+    marked: "Marked for execution",
     menu: {
       changePronouns: "Change Pronouns",
       rename: "Rename",
@@ -140,6 +141,7 @@ export default {
     players: "Players",
     alive: "Alive",
     votes: "Votes",
+    nominate: "Nominate",
     night: "Night {day}",
     day: "Day {day}",
     wins: {
@@ -180,6 +182,8 @@ export default {
     secondsBetweenVotes: "{seconds} seconds between votes",
     handDown: "Hand DOWN",
     handUp: "Hand UP",
+    ownHandUp: "Your hand is up: you vote yes.",
+    ownHandDown: "Your hand is down: you don't vote yes.",
     claimSeatToVote: "Please claim a seat to vote.",
     go: "GO",
     open: "Open vote",
@@ -328,6 +332,8 @@ export default {
       new: "New info from the storyteller",
       empty: "Nothing yet.",
       ok: "Got it",
+      sent: "info not seen yet",
+      seen: "info seen",
       yes: "Yes",
       no: "No",
     },

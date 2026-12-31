@@ -114,9 +114,14 @@
             })
           }}
         </div>
+        <div>
+          {{ own.handUp ? t("vote.ownHandUp") : t("vote.ownHandDown") }}
+        </div>
         <div class="button-group">
           <div
             class="button townsfolk"
+            role="button"
+            :aria-pressed="!own.handUp"
             :class="{ disabled: !own.handUp }"
             @click="vote(own, false)"
           >
@@ -124,6 +129,8 @@
           </div>
           <div
             class="button demon"
+            role="button"
+            :aria-pressed="own.handUp"
             :class="{ disabled: own.handUp }"
             @click="vote(own, true)"
           >

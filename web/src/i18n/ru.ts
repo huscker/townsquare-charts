@@ -98,6 +98,7 @@ export default {
     claimed: "Место занято игроком",
     yourSeat: "Ваше место",
     addReminder: "Добавить напоминание",
+    marked: "Отмечен для казни",
     menu: {
       changePronouns: "Изменить местоимения",
       rename: "Переименовать",
@@ -142,6 +143,7 @@ export default {
     players: "Игроки",
     alive: "Живые",
     votes: "Голоса",
+    nominate: "Номинировать",
     night: "Ночь {day}",
     day: "День {day}",
     wins: {
@@ -182,6 +184,8 @@ export default {
     secondsBetweenVotes: "{seconds} с между голосами",
     handDown: "Рука ВНИЗ",
     handUp: "Рука ВВЕРХ",
+    ownHandUp: "Ваша рука поднята: вы голосуете «за».",
+    ownHandDown: "Ваша рука опущена: вы не голосуете «за».",
     claimSeatToVote: "Займите место, чтобы проголосовать.",
     go: "СТАРТ",
     open: "Открыть голосование",
@@ -334,6 +338,8 @@ export default {
       new: "Новая информация от рассказчика",
       empty: "Пока ничего нет.",
       ok: "Понятно",
+      sent: "информация не просмотрена",
+      seen: "информация просмотрена",
       yes: "Да",
       no: "Нет",
     },

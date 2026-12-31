@@ -11,8 +11,8 @@
 </template>
 
 <script setup lang="ts">
-import { onKeyStroke, useStorage } from "@vueuse/core";
-import { computed } from "vue";
+import { onKeyStroke, useDocumentVisibility, useStorage } from "@vueuse/core";
+import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { type InfoCard, useGameStore } from "../../stores/game.ts";
 import InfoList from "../InfoList.vue";
@@ -26,6 +26,18 @@ const card = computed(() =>
   game.view?.audience === "player"
     ? game.view.infoCards.find(({ id }) => id > (seen.value[game.code] ?? 0))
     : undefined,
+);
+
+const visibility = useDocumentVisibility();
+
+watch(
+  [card, visibility],
+  async ([shown, state]) => {
+    if (shown && !shown.seen && state === "visible") {
+      await game.seeInfoCard({ id: shown.id });
+    }
+  },
+  { immediate: true },
 );
 
 function dismiss({ id }: InfoCard) {

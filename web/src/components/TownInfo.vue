@@ -105,6 +105,12 @@
         {{ t(`townInfo.${game.view.phase}`, { day: game.view.day }) }}
       </span>
     </li>
+    <li v-if="canNominate" class="nominate">
+      <div class="button" @click="emit('nominate')">
+        <font-awesome-icon icon="hand-point-right" />
+        {{ t("townInfo.nominate") }}
+      </div>
+    </li>
   </ul>
 </template>
 
@@ -116,9 +122,15 @@ import { editionLogos } from "../assets.ts";
 import { useGameStore } from "../stores/game.ts";
 import { useUiStore } from "../stores/ui.ts";
 
+const emit = defineEmits<{ nominate: [] }>();
 const ui = useUiStore();
 const game = useGameStore();
 const { t } = useI18n();
+const canNominate = computed(
+  () =>
+    game.view?.phase === "day" &&
+    game.players.some(({ you, dead }) => you && !dead),
+);
 
 const teams = computed(() => {
   const alive = game.players.filter(({ dead }) => !dead).length;
@@ -165,6 +177,11 @@ const teams = computed(() => {
 
     span {
       white-space: nowrap;
+    }
+
+    &.nominate {
+      position: relative;
+      z-index: 30;
     }
 
     .meta {

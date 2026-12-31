@@ -269,7 +269,12 @@ watch(
   },
 );
 
-defineExpose({ cancel });
+function startNomination() {
+  cancel();
+  nominate.value = game.players.findIndex(({ you }) => you);
+}
+
+defineExpose({ cancel, startNomination });
 
 const triggers: Record<Trigger, (index: number, to?: PlayerModel) => unknown> =
   {
@@ -325,6 +330,10 @@ function handleTrigger(index: number, method: Trigger, to?: PlayerModel) {
 
     &:hover {
       z-index: 25 !important;
+    }
+
+    &:has(> .player > .menu) {
+      z-index: 40 !important;
     }
 
     > .player {

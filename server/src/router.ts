@@ -120,6 +120,17 @@ async function ownSeat(ctx: GameContext, seatId: number) {
   return seat;
 }
 
+const seeProcedure = (table: typeof prompts | typeof infoCards) =>
+  gameProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    const seat = await callerSeat(ctx);
+    const seen = await ctx.db
+      .update(table)
+      .set({ seen: true })
+      .where(and(eq(table.id, input.id), eq(table.seatId, seat.id)))
+      .returning({ id: table.id });
+    if (!seen.length) throw new TRPCError({ code: "NOT_FOUND" });
+  });
+
 async function heldSeat({ db, game, playerId }: GameContext) {
   const [seat] = await db
     .select()
@@ -753,7 +764,14 @@ export const appRouter = t.router({
           return;
         }
         const needed = majority(nomination.kind, seatRows);
-        const yes = (await handsUp(ctx.db, nomination.id)).length;
+        const hands = await handsUp(ctx.db, nomination.id);
+        const yes = hands.length;
+        if (nomination.kind === "execution" && yes) {
+          await ctx.db
+            .update(seats)
+            .set({ ghostVoteUsed: true })
+            .where(and(inArray(seats.id, hands), eq(seats.dead, true)));
+        }
         if (nomination.kind === "execution" && yes >= needed) {
           const tally = count(votes.seatId);
           const [best] = await ctx.db
@@ -866,15 +884,7 @@ export const appRouter = t.router({
           seatInGame(ctx, prompts.seatId),
         ),
       ),
-    see: gameProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-      const seat = await callerSeat(ctx);
-      const seen = await ctx.db
-        .update(prompts)
-        .set({ seen: true })
-        .where(and(eq(prompts.id, input.id), eq(prompts.seatId, seat.id)))
-        .returning({ id: prompts.id });
-      if (!seen.length) throw new TRPCError({ code: "NOT_FOUND" });
-    }),
+    see: seeProcedure(prompts),
     answer: gameProcedure
       .input(idInput)
       .input(
@@ -951,6 +961,7 @@ export const appRouter = t.router({
           yes: input.yes,
         });
       }),
+    see: seeProcedure(infoCards),
   }),
 });
 

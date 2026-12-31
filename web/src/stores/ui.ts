@@ -48,6 +48,7 @@ export const useUiStore = defineStore("ui", () => {
   const isPublic = useStorage("isPublic", false);
   const isNightOrder = ref(true);
   const isMenuOpen = ref(false);
+  const menuSeat = ref<number>();
   const modal = ref<Modal>();
   const chosenSeats = ref<number[]>([]);
 
@@ -75,6 +76,7 @@ export const useUiStore = defineStore("ui", () => {
     isPublic,
     isNightOrder,
     isMenuOpen,
+    menuSeat,
     modal,
     chosenSeats,
     toggleModal,
