@@ -101,8 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { onKeyStroke } from "@vueuse/core";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { type Player as PlayerModel, useGameStore } from "../stores/game.ts";
 import { toggled, useUiStore } from "../stores/ui.ts";
@@ -263,7 +262,14 @@ function cancel() {
   nominate.value = -1;
 }
 
-onKeyStroke("Escape", cancel, { eventName: "keyup" });
+watch(
+  () => game.view?.nomination?.id,
+  (id) => {
+    if (id !== undefined) cancel();
+  },
+);
+
+defineExpose({ cancel });
 
 const triggers: Record<Trigger, (index: number, to?: PlayerModel) => unknown> =
   {
@@ -475,10 +481,10 @@ function handleTrigger(index: number, method: Trigger, to?: PlayerModel) {
     svg {
       cursor: pointer;
       flex-grow: 0;
-      &.fa-times-circle {
+      &.fa-circle-xmark {
         margin-left: 1vh;
       }
-      &.fa-plus-circle {
+      &.fa-circle-plus {
         margin-left: 1vh;
         display: none;
       }
@@ -502,10 +508,10 @@ function handleTrigger(index: number, method: Trigger, to?: PlayerModel) {
     }
   }
   &.closed {
-    svg.fa-times-circle {
+    svg.fa-circle-xmark {
       display: none;
     }
-    svg.fa-plus-circle {
+    svg.fa-circle-plus {
       display: block;
     }
     ul li {

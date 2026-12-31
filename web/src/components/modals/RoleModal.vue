@@ -75,11 +75,13 @@ const title = computed(() =>
     : t("modals.role.chooseForBluff"),
 );
 const good = new Set(["townsfolk", "outsider"]);
+const bluffable = ({ team }: Role) =>
+  game.isStoryteller ? good.has(team) : team !== "traveler";
 const availableRoles = computed(() => [
   ...[...game.roles.values()].filter(
     (role) =>
       props.playerIndex >= 0 ||
-      (good.has(role.team) &&
+      (bluffable(role) &&
         !game.players.some((seat) => seat.role?.id === role.id)),
   ),
   undefined,

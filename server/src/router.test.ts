@@ -156,8 +156,6 @@ test("every storyteller-only procedure rejects anyone else", async () => {
       player.prompt.cancel({ code, id: before.prompts[0].id }),
     "prompt.answer on another seat": () =>
       player.prompt.answer({ code, id: before.prompts[0].id, seatIds: [ann] }),
-    "prompt.see on another seat": () =>
-      player.prompt.see({ code, id: before.prompts[0].id }),
     "infoCard.create": () =>
       player.infoCard.create({ code, seatId: ann, text: "Hello" }),
   };
@@ -1476,6 +1474,9 @@ test("prompt answers need exactly the asked number of distinct known items", asy
   await expect(st.prompt.see({ code, id: players.id })).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
+  await expect(
+    caller("bob-id").prompt.see({ code, id: players.id }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
   await annie.prompt.see({ code, id: players.id });
   expect((await storytellerView(code)).prompts).toMatchObject([
     { id: players.id, seen: true },
@@ -1523,13 +1524,16 @@ test("prompt answers need exactly the asked number of distinct known items", asy
     { id: characters.id, seatIds: null, roles: ["lamplighter", "chef"] },
   ]);
 
-  await st.prompt.cancel({ code, id: players.id });
-  expect((await playerView("ann-id", code)).prompts).toMatchObject([
-    { id: characters.id },
-  ]);
   await expect(
     st.prompt.cancel({ code, id: players.id }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await st.prompt.create({ code, seatId: ann, kind: "players", count: 1 });
+  const pending = (await storytellerView(code)).prompts[2];
+  await st.prompt.cancel({ code, id: pending.id });
+  expect((await playerView("ann-id", code)).prompts).toMatchObject([
+    { id: players.id },
+    { id: characters.id },
+  ]);
 });
 
 test("vote history lists closed votes, for players only when allowed", async () => {

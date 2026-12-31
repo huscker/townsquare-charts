@@ -185,7 +185,7 @@
     "setup": false,
     "ability": "The 1st time you are nominated, if the nominator is a Townsfolk, they are executed immediately.",
     "name_ru": "Девственница",
-    "ability_ru": "Когда вас впервые номинируют, если тот, кто вас номинировал — Горожанин, он немедленно казнён.",
+    "ability_ru": "Когда вас впервые номинируют, если тот, кто вас номинировал, — Горожанин, он немедленно казнён.",
     "reminders_ru": [
       "Нет способности"
     ]

@@ -461,7 +461,8 @@ export const useGameStore = defineStore("game", () => {
   const vote = mutate(trpc.vote.set);
   const wake = mutate(trpc.prompt.create);
   const answerPrompt = mutate(trpc.prompt.answer);
-  const seePrompt = mutate(trpc.prompt.see);
+  const seePrompt = ({ id }: { id: number }) =>
+    trpc.prompt.see.mutate({ code: code.value, id });
   const cancelPrompt = mutate(trpc.prompt.cancel);
   const sendInfo = mutate(trpc.infoCard.create);
 
