@@ -11,8 +11,6 @@ import {
   inArray,
   isNotNull,
   isNull,
-  ne,
-  or,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -88,7 +86,7 @@ const storytellerProcedure = gameProcedure.use(({ ctx, next }) => {
 });
 
 const seatingProcedure = storytellerProcedure.use(async ({ ctx, next }) => {
-  if ((await openNomination(ctx.db, ctx.game.id))?.status === "voting") {
+  if (await openNomination(ctx.db, ctx.game.id)) {
     throw new TRPCError({ code: "CONFLICT" });
   }
   return next();
@@ -231,17 +229,13 @@ async function changePhase(
   await updateGame(ctx, values);
 }
 
-async function findNomination(
-  { db, game }: GameContext,
-  id: number,
-  statuses: Nomination["status"][],
-) {
+async function findNomination({ db, game }: GameContext, id: number) {
   const [nomination] = await db
     .select()
     .from(nominations)
     .where(and(eq(nominations.id, id), eq(nominations.gameId, game.id)));
   if (!nomination) throw new TRPCError({ code: "NOT_FOUND" });
-  if (!statuses.includes(nomination.status)) {
+  if (nomination.status !== "voting") {
     throw new TRPCError({ code: "CONFLICT" });
   }
   return nomination;
@@ -256,11 +250,10 @@ async function updateNomination(
 }
 
 const nominationChange = (
-  statuses: Nomination["status"][],
   change: (nomination: Nomination) => NominationChange,
 ) =>
   storytellerProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-    const nomination = await findNomination(ctx, input.id, statuses);
+    const nomination = await findNomination(ctx, input.id);
     await updateNomination(ctx, nomination.id, change(nomination));
   });
 
@@ -663,80 +656,39 @@ export const appRouter = t.router({
       ),
   }),
   nomination: t.router({
-    create: gameProcedure
-      .input(
-        z.object({
-          nominatorSeatId: z.int().optional(),
-          nomineeSeatId: z.int(),
-        }),
-      )
+    create: storytellerProcedure
+      .input(z.object({ nominatorSeatId: z.int(), nomineeSeatId: z.int() }))
       .mutation(async ({ ctx, input: { nominatorSeatId, nomineeSeatId } }) => {
-        const byPlayer = nominatorSeatId === undefined;
-        if (!byPlayer && !isStoryteller(ctx)) {
-          throw new TRPCError({ code: "FORBIDDEN" });
-        }
-        const nominator = byPlayer
-          ? await callerSeat(ctx)
-          : await findSeat(ctx, nominatorSeatId);
+        const nominator = await findSeat(ctx, nominatorSeatId);
         requirePhase(ctx, "day");
         if (await openNomination(ctx.db, ctx.game.id)) {
           throw new TRPCError({ code: "CONFLICT" });
         }
         const nominee = await findSeat(ctx, nomineeSeatId);
-        const kind = isTraveler(nominee.role, ctx.game.script)
-          ? "exile"
-          : "execution";
-        if (byPlayer) {
-          if (kind === "execution" && nominator.dead) {
-            throw new TRPCError({ code: "FORBIDDEN" });
-          }
-          const [repeat] = await ctx.db
-            .select({ id: nominations.id })
-            .from(nominations)
-            .where(
-              and(
-                eq(nominations.gameId, ctx.game.id),
-                eq(nominations.day, ctx.game.day),
-                ne(nominations.status, "rejected"),
-                or(
-                  eq(nominations.nomineeSeatId, nominee.id),
-                  kind === "execution"
-                    ? and(
-                        eq(nominations.nominatorSeatId, nominator.id),
-                        eq(nominations.kind, "execution"),
-                      )
-                    : undefined,
-                ),
-              ),
-            );
-          if (repeat) throw new TRPCError({ code: "CONFLICT" });
-        }
         await ctx.db.insert(nominations).values({
           gameId: ctx.game.id,
           day: ctx.game.day,
           nominatorSeatId: nominator.id,
           nomineeSeatId: nominee.id,
-          kind,
-          status: byPlayer ? "pending" : "voting",
+          kind: isTraveler(nominee.role, ctx.game.script)
+            ? "exile"
+            : "execution",
+          status: "voting",
         });
       }),
-    open: nominationChange(["pending"], () => ({ status: "voting" })),
-    reject: nominationChange(["pending", "voting"], () => ({
-      status: "rejected",
-    })),
-    countdown: nominationChange(["voting"], () => ({
+    countdown: nominationChange(() => ({
       startedAt: new Date(Date.now() + 4000),
       pausedAt: null,
     })),
-    startClock: nominationChange(["voting"], () => ({
+    startClock: nominationChange(() => ({
       startedAt: new Date(),
       pausedAt: null,
     })),
-    pause: nominationChange(["voting"], ({ startedAt, pausedAt }) => {
+    pause: nominationChange(({ startedAt, pausedAt }) => {
       if (!startedAt || pausedAt) throw new TRPCError({ code: "CONFLICT" });
       return { pausedAt: new Date() };
     }),
-    resume: nominationChange(["voting"], ({ startedAt, pausedAt }) => {
+    resume: nominationChange(({ startedAt, pausedAt }) => {
       if (!startedAt || !pausedAt) throw new TRPCError({ code: "CONFLICT" });
       return {
         startedAt: new Date(
@@ -745,14 +697,14 @@ export const appRouter = t.router({
         pausedAt: null,
       };
     }),
-    resetClock: nominationChange(["voting"], () => ({
+    resetClock: nominationChange(() => ({
       startedAt: null,
       pausedAt: null,
     })),
     close: storytellerProcedure
       .input(idInput)
       .mutation(async ({ ctx, input }) => {
-        const nomination = await findNomination(ctx, input.id, ["voting"]);
+        const nomination = await findNomination(ctx, input.id);
         const seatRows = await orderedSeats(ctx.db, ctx.game.id);
         const clock = clockOf(
           nomination,
@@ -829,9 +781,7 @@ export const appRouter = t.router({
       )
       .mutation(async ({ ctx, input }) => {
         const seat = await ownSeat(ctx, input.seatId);
-        const nomination = await findNomination(ctx, input.nominationId, [
-          "voting",
-        ]);
+        const nomination = await findNomination(ctx, input.nominationId);
         if (!isStoryteller(ctx)) {
           const ids = await seatIds(ctx);
           const clock = clockOf(nomination, ids, ctx.game.voteSpeedMs);

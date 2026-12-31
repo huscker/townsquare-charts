@@ -85,7 +85,7 @@ export const nominations = pgTable("nominations", {
   nominatorSeatId: seatRef("nominator_seat_id").notNull(),
   nomineeSeatId: seatRef("nominee_seat_id").notNull(),
   kind: text({ enum: ["execution", "exile"] }).notNull(),
-  status: text({ enum: ["pending", "voting", "closed", "rejected"] }).notNull(),
+  status: text({ enum: ["voting", "closed", "rejected"] }).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }),
   pausedAt: timestamp("paused_at", { withTimezone: true }),
   majority: integer(),

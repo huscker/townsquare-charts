@@ -1,5 +1,10 @@
 # Release Notes
 
+### Unreleased
+- only the storyteller nominates: players say whom they nominate, and the storyteller enters it from the nominator's seat menu; the vote opens right away, and closing it before the clock finishes cancels it
+
+---
+
 ### Version 3.1.0
 - choosing players for a night prompt: the whole token of a seat is one button named after the player, and it shows whether the seat is chosen
 - players nominate with a Nominate button in the centre or from the nominee's seat menu, and confirm the nomination

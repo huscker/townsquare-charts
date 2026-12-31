@@ -15,97 +15,72 @@
       <em class="blue">{{ t("vote.voteCount", votes) }}</em>{{ " " }}
       <em>{{ t("vote.majority", { count: nomination.majority }) }}</em>
       <template v-if="game.isStoryteller">
-        <div v-if="nomination.status === 'pending'" class="button-group">
-          <div
-            class="button townsfolk"
-            @click="game.openVote({ id: nomination.id })"
-          >
-            {{ t("vote.open") }}
-          </div>
+        <div v-if="nomination.clock.startedAt === null">
+          {{ t("vote.timePerPlayer") }}
+          <font-awesome-icon
+            icon="circle-minus"
+            :title="t('vote.faster')"
+            @mousedown.prevent="setSpeed(-500)"
+          />
+          {{ t("vote.seconds", { seconds: nomination.clock.speed / 1000 }) }}
+          <font-awesome-icon
+            icon="circle-plus"
+            :title="t('vote.slower')"
+            @mousedown.prevent="setSpeed(500)"
+          />
+        </div>
+        <div class="button-group">
+          <template v-if="!running">
+            <div
+              class="button townsfolk"
+              @click="game.countdown({ id: nomination.id })"
+            >
+              {{ t("vote.countdown") }}
+            </div>
+            <div class="button" @click="game.startClock({ id: nomination.id })">
+              {{
+                nomination.clock.startedAt === null
+                  ? t("vote.start")
+                  : t("vote.restart")
+              }}
+            </div>
+          </template>
+          <template v-else>
+            <div
+              class="button townsfolk"
+              :class="{ disabled: !started }"
+              @click="togglePause"
+            >
+              {{
+                nomination.clock.pausedAt === null
+                  ? t("vote.pause")
+                  : t("vote.resume")
+              }}
+            </div>
+            <div class="button" @click="game.resetClock({ id: nomination.id })">
+              {{ t("vote.reset") }}
+            </div>
+          </template>
           <div
             class="button demon"
-            @click="game.rejectNomination({ id: nomination.id })"
+            @click="game.closeVote({ id: nomination.id })"
           >
-            {{ t("vote.reject") }}
+            {{ t("vote.close") }}
           </div>
         </div>
-        <template v-else>
-          <div v-if="nomination.clock.startedAt === null">
-            {{ t("vote.timePerPlayer") }}
-            <font-awesome-icon
-              icon="circle-minus"
-              :title="t('vote.faster')"
-              @mousedown.prevent="setSpeed(-500)"
-            />
-            {{ t("vote.seconds", { seconds: nomination.clock.speed / 1000 }) }}
-            <font-awesome-icon
-              icon="circle-plus"
-              :title="t('vote.slower')"
-              @mousedown.prevent="setSpeed(500)"
-            />
+        <div v-if="nomination.kind === 'execution'" class="button-group mark">
+          <div
+            class="button"
+            :class="{ disabled: nominee.marked }"
+            @click="game.mark({ seatId: nominee.id })"
+          >
+            {{ t("vote.markExecution") }}
           </div>
-          <div class="button-group">
-            <template v-if="!running">
-              <div
-                class="button townsfolk"
-                @click="game.countdown({ id: nomination.id })"
-              >
-                {{ t("vote.countdown") }}
-              </div>
-              <div
-                class="button"
-                @click="game.startClock({ id: nomination.id })"
-              >
-                {{
-                  nomination.clock.startedAt === null
-                    ? t("vote.start")
-                    : t("vote.restart")
-                }}
-              </div>
-            </template>
-            <template v-else>
-              <div
-                class="button townsfolk"
-                :class="{ disabled: !started }"
-                @click="togglePause"
-              >
-                {{
-                  nomination.clock.pausedAt === null
-                    ? t("vote.pause")
-                    : t("vote.resume")
-                }}
-              </div>
-              <div
-                class="button"
-                @click="game.resetClock({ id: nomination.id })"
-              >
-                {{ t("vote.reset") }}
-              </div>
-            </template>
-            <div
-              class="button demon"
-              @click="game.closeVote({ id: nomination.id })"
-            >
-              {{ t("vote.close") }}
-            </div>
+          <div class="button" @click="game.mark({ seatId: null })">
+            {{ t("vote.clearMark") }}
           </div>
-          <div v-if="nomination.kind === 'execution'" class="button-group mark">
-            <div
-              class="button"
-              :class="{ disabled: nominee.marked }"
-              @click="game.mark({ seatId: nominee.id })"
-            >
-              {{ t("vote.markExecution") }}
-            </div>
-            <div class="button" @click="game.mark({ seatId: null })">
-              {{ t("vote.clearMark") }}
-            </div>
-          </div>
-        </template>
+        </div>
       </template>
-      <div v-else-if="nomination.status === 'pending'">
-        {{ t("vote.waiting") }}
-      </div>
       <template v-else-if="canVote && own">
         <div v-if="!running">
           {{
@@ -205,7 +180,6 @@ const votes = computed(() =>
 const canVote = computed(() => {
   const seat = own.value;
   return (
-    props.nomination.status === "voting" &&
     seat !== undefined &&
     !isLocked(props.nomination.clock, seat.position, game.serverNow) &&
     (props.nomination.kind === "exile" || !seat.dead || !seat.ghostVoteUsed)

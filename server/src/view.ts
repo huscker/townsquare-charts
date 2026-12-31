@@ -37,10 +37,7 @@ export async function openNomination(db: Db, gameId: number) {
     .select()
     .from(nominations)
     .where(
-      and(
-        eq(nominations.gameId, gameId),
-        inArray(nominations.status, ["pending", "voting"]),
-      ),
+      and(eq(nominations.gameId, gameId), eq(nominations.status, "voting")),
     );
   return nomination;
 }
@@ -181,7 +178,6 @@ export async function view(
           nominatorSeatId: nomination.nominatorSeatId,
           nomineeSeatId: nomination.nomineeSeatId,
           kind: nomination.kind,
-          status: nomination.status,
           majority: majority(nomination.kind, seatRows),
           clock: clockOf(nomination, ids, game.voteSpeedMs),
           handsUp: await handsUp(db, nomination.id),

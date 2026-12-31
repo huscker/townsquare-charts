@@ -111,7 +111,6 @@ export default {
       vacateSeat: "Покинуть место",
       seatOccupied: "Место занято",
       nomination: "Номинация",
-      nominate: "Номинировать",
       wake: "Разбудить",
       sendInfo: "Отправить информацию",
       infoHistory: "История информации",
@@ -131,7 +130,6 @@ export default {
     collapse: "Свернуть",
     expand: "Развернуть",
     confirms: {
-      nominate: "Номинировать игрока {name}?",
       removePlayer: "Удалить игрока {name}?",
       clearSeat:
         "Персонаж, заметки и информация этого места будут удалены. Продолжить?",
@@ -143,7 +141,6 @@ export default {
     players: "Игроки",
     alive: "Живые",
     votes: "Голоса",
-    nominate: "Номинировать",
     night: "Ночь {day}",
     day: "День {day}",
     wins: {
@@ -188,9 +185,6 @@ export default {
     ownHandDown: "Ваша рука опущена: вы не голосуете «за».",
     claimSeatToVote: "Займите место, чтобы проголосовать.",
     go: "СТАРТ",
-    open: "Открыть голосование",
-    reject: "Отклонить",
-    waiting: "Ждём, пока рассказчик откроет голосование.",
   },
   prompt: {
     players:

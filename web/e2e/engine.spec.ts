@@ -94,15 +94,17 @@ test("a night prompt is answered on the device and an info card arrives", async 
 });
 
 test("a day nomination goes to a vote that completes and closes", async () => {
-  const [ann, bob, cid] = players;
+  const [ann, bob] = players;
   await storyteller.keyboard.press("s");
   await expect(storyteller.locator(".info")).toContainText("Day 1");
   await expect(storyteller.locator("#app.night")).toHaveCount(0);
+  await seats(ann).nth(1).locator(".player > .name").click();
+  await expect(ann.getByText(/Nominat/)).toHaveCount(0);
+  await ann.keyboard.press("Escape");
 
-  answer(cid);
-  await useSeatMenu(cid, 3, "Nominate");
+  await useSeatMenu(storyteller, 2, "Nomination");
+  await storyteller.getByRole("button", { name: "Nominate Dee" }).click();
   await expect(vote(storyteller)).toContainText("Cid nominated Dee!");
-  await voteButton(storyteller, "Open vote").click();
   for (const page of [ann, bob]) {
     await voteButton(page, "Hand UP").click();
   }
@@ -121,11 +123,10 @@ test("a day nomination goes to a vote that completes and closes", async () => {
   await voteButton(storyteller, "Close").click();
   await expect(vote(storyteller)).toHaveCount(0);
 
-  answer(ann);
-  await ann.locator(".info").getByText("Nominate", { exact: true }).click();
-  await ann.getByRole("button", { name: "Nominate Bob" }).click();
+  await useSeatMenu(storyteller, 0, "Nomination");
+  await storyteller.getByRole("button", { name: "Nominate Bob" }).click();
   await expect(vote(storyteller)).toContainText("Ann nominated Bob!");
-  await voteButton(storyteller, "Reject").click();
+  await voteButton(storyteller, "Close").click();
   await expect(vote(storyteller)).toHaveCount(0);
 });
 

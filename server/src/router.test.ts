@@ -133,14 +133,12 @@ test("every storyteller-only procedure rejects anyone else", async () => {
       player.reminder.add({ code, seatId: ann, role: "imp", name: "Dead" }),
     "reminder.remove": () =>
       player.reminder.remove({ code, id: before.seats[0].reminders[0].id }),
-    "nomination.create for another seat": () =>
+    "nomination.create": () =>
       player.nomination.create({
         code,
         nominatorSeatId: ann,
         nomineeSeatId: bob,
       }),
-    "nomination.open": () => player.nomination.open(nomination),
-    "nomination.reject": () => player.nomination.reject(nomination),
     "nomination.countdown": () => player.nomination.countdown(nomination),
     "nomination.startClock": () => player.nomination.startClock(nomination),
     "nomination.pause": () => player.nomination.pause(nomination),
@@ -831,6 +829,19 @@ async function openNominationOf(code: string) {
   return nomination;
 }
 
+async function nominate(
+  code: string,
+  nominatorSeatId: number,
+  nomineeSeatId: number,
+) {
+  await caller(storyteller).nomination.create({
+    code,
+    nominatorSeatId,
+    nomineeSeatId,
+  });
+  return openNominationOf(code);
+}
+
 async function completeClock(code: string, id: number) {
   await caller(storyteller).nomination.startClock({ code, id });
   const { seats, voteSpeedMs } = await storytellerView(code);
@@ -844,8 +855,7 @@ async function decide(
   yes: number[],
 ) {
   const st = caller(storyteller);
-  await st.nomination.create({ code, nominatorSeatId, nomineeSeatId });
-  const { id } = await openNominationOf(code);
+  const { id } = await nominate(code, nominatorSeatId, nomineeSeatId);
   for (const seatId of yes) {
     await st.vote.set({ code, nominationId: id, seatId, handUp: true });
   }
@@ -873,87 +883,53 @@ test("closing an execution vote spends the ghost votes of dead voters", async ()
   expect(await ghostVotes()).toEqual([true, false, false, false]);
 });
 
-test("players nominate by day, once per day each way, and the storyteller skips those limits", async () => {
+test("the storyteller nominates on a player's behalf by day", async () => {
   const {
     code,
     ids: [ann, bob, cid, dee],
-  } = await seatedGame("Ann", "Bob", "Cid", "Dee");
+  } = await gameWithSeats("Ann", "Bob", "Cid", "Dee");
   const st = caller(storyteller);
-  const nominate = (name: string, nomineeSeatId: number) =>
-    caller(idOf(name)).nomination.create({ code, nomineeSeatId });
-  const reject = async () =>
-    st.nomination.reject({ code, id: (await openNominationOf(code)).id });
+  const cancel = async () =>
+    st.nomination.close({ code, id: (await openNominationOf(code)).id });
 
-  await expect(nominate("Ann", bob)).rejects.toMatchObject({
+  await expect(nominate(code, ann, bob)).rejects.toMatchObject({
     code: "CONFLICT",
   });
   await st.game.start({ code });
-  await expect(nominate("Ann", bob)).rejects.toMatchObject({
+  await expect(nominate(code, ann, bob)).rejects.toMatchObject({
     code: "CONFLICT",
   });
-  await expect(
-    st.nomination.create({ code, nominatorSeatId: ann, nomineeSeatId: bob }),
-  ).rejects.toMatchObject({ code: "CONFLICT" });
   await st.game.nextPhase({ code });
-  await expect(nominate("Eve", bob)).rejects.toMatchObject({
-    code: "FORBIDDEN",
-  });
 
-  await nominate("Ann", bob);
-  expect(await openNominationOf(code)).toMatchObject({
+  await st.game.mark({ code, seatId: dee });
+  await st.seat.update({ code, seatId: cid, set: { dead: true } });
+  const nomination = await nominate(code, ann, bob);
+  expect(nomination).toMatchObject({
     nominatorSeatId: ann,
     nomineeSeatId: bob,
     kind: "execution",
-    status: "pending",
   });
-  await expect(nominate("Cid", dee)).rejects.toMatchObject({
+  await st.vote.set({
+    code,
+    nominationId: nomination.id,
+    seatId: cid,
+    handUp: true,
+  });
+  await expect(nominate(code, cid, dee)).rejects.toMatchObject({
     code: "CONFLICT",
   });
-  await expect(
-    st.nomination.create({ code, nominatorSeatId: cid, nomineeSeatId: dee }),
-  ).rejects.toMatchObject({ code: "CONFLICT" });
-  await reject();
-
-  await nominate("Ann", bob);
-  const { id } = await openNominationOf(code);
-  await st.nomination.open({ code, id });
-  await completeClock(code, id);
-  await st.nomination.close({ code, id });
-  await expect(nominate("Ann", cid)).rejects.toMatchObject({
-    code: "CONFLICT",
-  });
-  await expect(nominate("Cid", bob)).rejects.toMatchObject({
-    code: "CONFLICT",
-  });
+  await cancel();
+  const cancelled = await storytellerView(code);
+  expect(cancelled).toMatchObject({ nomination: null, markedSeatId: dee });
+  expect(cancelled.seats[2].ghostVoteUsed).toBe(false);
 
   await st.seat.update({ code, seatId: dee, set: { role: "gunslinger" } });
-  await nominate("Ann", dee);
-  expect(await openNominationOf(code)).toMatchObject({
-    nominatorSeatId: ann,
+  expect(await nominate(code, cid, dee)).toMatchObject({
+    nominatorSeatId: cid,
     kind: "exile",
   });
-  await reject();
-  await st.seat.update({ code, seatId: cid, set: { dead: true } });
-  await expect(nominate("Cid", ann)).rejects.toMatchObject({
-    code: "FORBIDDEN",
-  });
-  await nominate("Cid", dee);
-  await reject();
-
-  await st.nomination.create({
-    code,
-    nominatorSeatId: ann,
-    nomineeSeatId: bob,
-  });
-  expect(await openNominationOf(code)).toMatchObject({
-    nominatorSeatId: ann,
-    nomineeSeatId: bob,
-    status: "voting",
-  });
-  await reject();
-  await st.game.nextPhase({ code });
-  await st.game.nextPhase({ code });
-  await nominate("Ann", cid);
+  await cancel();
+  await nominate(code, ann, bob);
 });
 
 test("players raise their own hand until the clock locks their seat", async () => {
@@ -963,14 +939,11 @@ test("players raise their own hand until the clock locks their seat", async () =
   } = await dayGame("Ann", "Bob", "Cid", "Dee");
   const st = caller(storyteller);
   await st.game.update({ code, voteSpeedMs: 1000 });
-  await caller("ann-id").nomination.create({ code, nomineeSeatId: bob });
-  const { id } = await openNominationOf(code);
+  const { id } = await nominate(code, ann, bob);
   const vote = (name: string, seatId: number, handUp = true) =>
     caller(idOf(name)).vote.set({ code, nominationId: id, seatId, handUp });
   const hands = async () => (await openNominationOf(code)).handsUp;
 
-  await expect(vote("Cid", cid)).rejects.toMatchObject({ code: "CONFLICT" });
-  await st.nomination.open({ code, id });
   await expect(vote("Cid", dee)).rejects.toMatchObject({ code: "FORBIDDEN" });
   await st.seat.update({
     code,
@@ -1010,14 +983,9 @@ test("players raise their own hand until the clock locks their seat", async () =
   await st.vote.set({ code, nominationId: id, seatId: ann, handUp: true });
   expect(await hands()).toEqual([ann, cid, dee]);
 
-  await st.nomination.reject({ code, id });
+  await st.nomination.close({ code, id });
   await st.seat.update({ code, seatId: dee, set: { role: "gunslinger" } });
-  await st.nomination.create({
-    code,
-    nominatorSeatId: cid,
-    nomineeSeatId: dee,
-  });
-  const exile = await openNominationOf(code);
+  const exile = await nominate(code, cid, dee);
   await caller("ann-id").vote.set({
     code,
     nominationId: exile.id,
@@ -1033,17 +1001,7 @@ test("clock controls count down, start, pause, resume and reset", async () => {
     ids: [ann, bob],
   } = await dayGame("Ann", "Bob");
   const st = caller(storyteller);
-  await caller("ann-id").nomination.create({ code, nomineeSeatId: bob });
-  const { id } = await openNominationOf(code);
-  for (const call of [st.nomination.startClock, st.nomination.close]) {
-    await expect(call({ code, id })).rejects.toMatchObject({
-      code: "CONFLICT",
-    });
-  }
-  await st.nomination.open({ code, id });
-  await expect(st.nomination.open({ code, id })).rejects.toMatchObject({
-    code: "CONFLICT",
-  });
+  const { id } = await nominate(code, ann, bob);
   await st.vote.set({ code, nominationId: id, seatId: ann, handUp: true });
   const clock = async () => (await openNominationOf(code)).clock;
   const now = Date.now();
@@ -1093,6 +1051,14 @@ test("clock controls count down, start, pause, resume and reset", async () => {
     clock: { startedAt: null, pausedAt: null },
     handsUp: [ann],
   });
+  await st.nomination.close({ code, id });
+  for (const call of [
+    () => st.nomination.close({ code, id }),
+    () => st.nomination.startClock({ code, id }),
+    () => st.vote.set({ code, nominationId: id, seatId: ann, handUp: true }),
+  ]) {
+    await expect(call()).rejects.toMatchObject({ code: "CONFLICT" });
+  }
 });
 
 test("the vote speed has a floor and stays fixed while a clock runs", async () => {
@@ -1105,12 +1071,7 @@ test("the vote speed has a floor and stays fixed while a clock runs", async () =
     st.game.update({ code, voteSpeedMs: 499 }),
   ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   await st.game.update({ code, voteSpeedMs: 500 });
-  await st.nomination.create({
-    code,
-    nominatorSeatId: ann,
-    nomineeSeatId: bob,
-  });
-  const { id } = await openNominationOf(code);
+  const { id } = await nominate(code, ann, bob);
   await st.game.update({ code, voteSpeedMs: 1500 });
   await st.nomination.countdown({ code, id });
   await expect(
@@ -1133,12 +1094,7 @@ test("closing a finished clock stores the majority and an early close rejects", 
   } = await dayGame("Ann", "Bob", "Cid", "Dee", "Eve");
   const st = caller(storyteller);
   await st.seat.update({ code, seatId: eve, set: { dead: true } });
-  await st.nomination.create({
-    code,
-    nominatorSeatId: ann,
-    nomineeSeatId: bob,
-  });
-  const early = await openNominationOf(code);
+  const early = await nominate(code, ann, bob);
   expect(early).toMatchObject({ kind: "execution", majority: 2 });
   await st.nomination.startClock({ code, id: early.id });
   vi.setSystemTime(Date.now() + 4 * 3000);
@@ -1150,12 +1106,7 @@ test("closing a finished clock stores the majority and an early close rejects", 
 
   await decide(code, cid, dee, [eve, ann]);
   await st.seat.update({ code, seatId: dee, set: { role: "gunslinger" } });
-  await st.nomination.create({
-    code,
-    nominatorSeatId: ann,
-    nomineeSeatId: dee,
-  });
-  expect(await openNominationOf(code)).toMatchObject({
+  expect(await nominate(code, ann, dee)).toMatchObject({
     kind: "exile",
     majority: 3,
   });
@@ -1269,7 +1220,7 @@ test("a new day clears the mark and every phase change rejects the open nominati
   } = await dayGame("Ann", "Bob", "Cid");
   const st = caller(storyteller);
   await st.game.mark({ code, seatId: bob });
-  await caller("ann-id").nomination.create({ code, nomineeSeatId: bob });
+  await nominate(code, ann, bob);
   await st.game.nextPhase({ code });
   expect(await storytellerView(code)).toMatchObject({
     phase: "night",
@@ -1289,8 +1240,7 @@ test("a new day clears the mark and every phase change rejects the open nominati
   await st.game.mark({ code, seatId: null });
   expect((await storytellerView(code)).markedSeatId).toBeNull();
 
-  await caller("bob-id").nomination.create({ code, nomineeSeatId: ann });
-  await st.nomination.open({ code, id: (await openNominationOf(code)).id });
+  await nominate(code, bob, ann);
   await st.game.end({ code, winner: "evil" });
   expect(await storytellerView(code)).toMatchObject({
     phase: "ended",
@@ -1582,11 +1532,7 @@ test("vote history lists closed votes, for players only when allowed", async () 
   const st = caller(storyteller);
   await decide(code, ann, bob, [ann, cid]);
   await decide(code, bob, cid, [bob]);
-  await st.nomination.create({
-    code,
-    nominatorSeatId: cid,
-    nomineeSeatId: ann,
-  });
+  await nominate(code, cid, ann);
   const historyOf = async (playerId: string) =>
     (await viewOf(playerId, code)).voteHistory;
   const history = await historyOf(storyteller);
@@ -1634,10 +1580,8 @@ test("seats cannot be added, removed or reordered during a vote", async () => {
     ids: [ann, bob, cid],
   } = await dayGame("Ann", "Bob", "Cid");
   const st = caller(storyteller);
-  await caller("ann-id").nomination.create({ code, nomineeSeatId: bob });
   await st.seat.add({ code, name: "Dee" });
-  const { id } = await openNominationOf(code);
-  await st.nomination.open({ code, id });
+  const { id } = await nominate(code, ann, bob);
   const before = await storytellerView(code);
   const calls = {
     "seat.add": () => st.seat.add({ code, name: "Eve" }),
@@ -1652,7 +1596,7 @@ test("seats cannot be added, removed or reordered during a vote", async () => {
     await expect(call(), name).rejects.toMatchObject({ code: "CONFLICT" });
   }
   expect(await storytellerView(code)).toEqual(before);
-  await st.nomination.reject({ code, id });
+  await st.nomination.close({ code, id });
   await st.seat.move({ code, seatId: ann, position: 2 });
   expect((await storytellerView(code)).seats.map(({ id }) => id)).toEqual([
     bob,
