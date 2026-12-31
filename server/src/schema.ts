@@ -124,4 +124,5 @@ export const infoCards = pgTable("info_cards", {
   roles: text().array().notNull().default([]),
   number: integer(),
   yes: boolean(),
+  seen: boolean().notNull().default(false),
 });

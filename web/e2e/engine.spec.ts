@@ -84,6 +84,9 @@ test("a night prompt is answered on the device and an info card arrives", async 
   const card = bob.locator(".modal .info-list");
   await expect(card).toContainText("You saw them at night");
   await expect(card).toContainText("Cid");
+  await expect(
+    seats(storyteller).nth(1).getByRole("img", { name: "info seen" }),
+  ).toBeVisible();
   await snap(bob, "info-card-player");
   await bob.getByText("Got it", { exact: true }).click();
   await expect(bob.locator(".modal")).toHaveCount(0);
@@ -116,6 +119,13 @@ test("a day nomination goes to a vote that completes and closes", async () => {
   await expect(seats(ann).locator(".vote-lock")).toHaveCount(4);
   await snap(ann, "vote-player");
   await voteButton(storyteller, "Close").click();
+  await expect(vote(storyteller)).toHaveCount(0);
+
+  answer(ann);
+  await ann.locator(".info").getByText("Nominate", { exact: true }).click();
+  await ann.getByRole("button", { name: "Nominate Bob" }).click();
+  await expect(vote(storyteller)).toContainText("Ann nominated Bob!");
+  await voteButton(storyteller, "Reject").click();
   await expect(vote(storyteller)).toHaveCount(0);
 });
 

@@ -19,7 +19,12 @@
         </span>
       </template>
       <template v-else>
-        <font-awesome-icon icon="envelope" />
+        <font-awesome-icon
+          :icon="entry.card.seen ? 'envelope-open' : 'envelope'"
+          :title="
+            entry.card.seen ? t('modals.info.seen') : t('modals.info.sent')
+          "
+        />
         <p v-if="entry.card.text">{{ entry.card.text }}</p>
         <em v-if="entry.card.seatIds.length">
           {{ game.seatNames(entry.card.seatIds).join(", ") }}

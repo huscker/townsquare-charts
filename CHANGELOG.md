@@ -2,14 +2,16 @@
 
 ### Unreleased
 - choosing players for a night prompt: the whole token of a seat is one button named after the player, and it shows whether the seat is chosen
-- players nominate from the nominee's seat menu and confirm the nomination
+- players nominate with a Nominate button in the centre or from the nominee's seat menu, and confirm the nomination
+- closing an execution vote spends the ghost votes of dead players who raised a hand
+- the vote panel tells players whether their own hand is up
 - marking a player dead asks first, and the alive/dead toggle no longer covers the middle of the character token
-- the storyteller sees whether a player has opened a prompt and can cancel a prompt that has no answer
+- the storyteller sees whether a player has opened a prompt or an info card, and can cancel a prompt that has no answer
 - the info card popup has a dismiss button
 - Demon bluffs offer only good characters that are not in play; info cards and character prompts leave out Travellers who are not in play
 - the session counter opens the session menu instead of asking to leave
-- Escape cancels a swap, move or nomination pick
-- icons, menu tabs, claimed seats, town counts and the edition have accessible names, pickers expose what is selected, and the closed menu is hidden
+- Escape closes a window, then cancels a swap, move or nomination pick and closes the menus; only one seat menu is open at a time and it stays above the centre panels
+- icons, menu tabs, claimed seats, the execution mark, town counts and the edition have accessible names, pickers expose what is selected, and the closed menu is hidden
 - Russian terms follow the official Lavka Games edition: Изгои, Приспешники, Странники, Сказочники, номинация, and the Trouble Brewing names Сыщик, Смотритель воронов, Девственница, Истребитель, Затворник, Блудница, Чёрт, Нищий and Козёл отпущения
 
 ---

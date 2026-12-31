@@ -1,0 +1,1 @@
+ALTER TABLE "info_cards" ADD COLUMN "seen" boolean DEFAULT false NOT NULL;

@@ -24,7 +24,7 @@
         v-else-if="game.openPrompt"
         :prompt="game.openPrompt"
       ></PromptPanel>
-      <TownInfo v-else></TownInfo>
+      <TownInfo v-else @nominate="townSquare?.startNomination()"></TownInfo>
     </transition>
     <TownSquare ref="townSquare"></TownSquare>
     <Menu ref="menu"></Menu>
@@ -112,7 +112,11 @@ onKeyStroke(
         break;
       case "escape":
         if (ui.modal) ui.toggleModal();
-        else townSquare.value?.cancel();
+        else {
+          townSquare.value?.cancel();
+          ui.menuSeat = undefined;
+          ui.isMenuOpen = false;
+        }
     }
   },
   { eventName: "keyup" },

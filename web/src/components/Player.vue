@@ -81,12 +81,24 @@
       />
 
       <div class="marked">
-        <font-awesome-icon icon="skull" />
+        <font-awesome-icon
+          icon="skull"
+          :title="player.marked ? t('player.marked') : undefined"
+        />
       </div>
 
-      <div v-if="latestPrompt" class="prompt">
-        <PromptStatus :prompt="latestPrompt" />
-        {{ answer.join(", ") }}
+      <div v-if="latestPrompt || latestCard" class="prompt">
+        <template v-if="latestPrompt">
+          <PromptStatus :prompt="latestPrompt" />
+          {{ answer.join(", ") }}
+        </template>
+        <font-awesome-icon
+          v-if="latestCard"
+          :icon="latestCard.seen ? 'envelope-open' : 'envelope'"
+          :title="
+            latestCard.seen ? t('modals.info.seen') : t('modals.info.sent')
+          "
+        />
       </div>
 
       <div
@@ -229,7 +241,7 @@ export type SeatPick = {
 
 <script setup lang="ts">
 import { useWindowSize } from "@vueuse/core";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { isLocked } from "../../../server/src/clock.ts";
 import { type Player, useGameStore } from "../stores/game.ts";
@@ -244,7 +256,12 @@ const ui = useUiStore();
 const game = useGameStore();
 const { t } = useI18n();
 const { width, height } = useWindowSize();
-const isMenuOpen = ref(false);
+const isMenuOpen = computed({
+  get: () => ui.menuSeat === props.player.id,
+  set: (open) => {
+    ui.menuSeat = open ? props.player.id : undefined;
+  },
+});
 
 const voteLocked = computed(() => {
   const nomination = game.view?.nomination;
@@ -263,6 +280,11 @@ const mayNominate = computed(() => {
 const latestPrompt = computed(() =>
   game.isStoryteller
     ? game.prompts.findLast(({ seatId }) => seatId === props.player.id)
+    : undefined,
+);
+const latestCard = computed(() =>
+  game.isStoryteller
+    ? game.infoCards.findLast(({ seatId }) => seatId === props.player.id)
     : undefined,
 );
 const answer = computed(() =>

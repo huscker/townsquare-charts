@@ -464,6 +464,8 @@ export const useGameStore = defineStore("game", () => {
   const seePrompt = ({ id }: { id: number }) =>
     trpc.prompt.see.mutate({ code: code.value, id });
   const cancelPrompt = mutate(trpc.prompt.cancel);
+  const seeInfoCard = ({ id }: { id: number }) =>
+    trpc.infoCard.see.mutate({ code: code.value, id });
   const sendInfo = mutate(trpc.infoCard.create);
 
   function setRole(player: Player, selected?: Role) {
@@ -570,6 +572,7 @@ export const useGameStore = defineStore("game", () => {
     answerPrompt,
     seePrompt,
     cancelPrompt,
+    seeInfoCard,
     sendInfo,
     setRole,
     setBluff,
