@@ -10,6 +10,8 @@
         <li
           v-for="edition in editions"
           :key="edition.id"
+          role="button"
+          :aria-pressed="edition.id === game.edition.id"
           class="edition"
           :class="['edition-' + edition.id]"
           :style="{

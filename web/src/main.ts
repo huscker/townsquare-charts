@@ -6,6 +6,7 @@ import {
   faBell,
   faBookOpen,
   faChair,
+  faCheck,
   faCheckToSlot,
   faCircleMinus,
   faCirclePlus,
@@ -56,9 +57,12 @@ import {
   faWindowMinimize,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import {
+  FontAwesomeIcon,
+  type FontAwesomeIconProps,
+} from "@fortawesome/vue-fontawesome";
 import { createPinia } from "pinia";
-import { createApp } from "vue";
+import { createApp, type FunctionalComponent, h } from "vue";
 import App from "./App.vue";
 import { i18n } from "./i18n/index.ts";
 import { playerId } from "./trpc.ts";
@@ -69,6 +73,7 @@ library.add(
   faBell,
   faBookOpen,
   faChair,
+  faCheck,
   faCheckToSlot,
   faCircleMinus,
   faCirclePlus,
@@ -122,6 +127,16 @@ library.add(
   faXmark,
 );
 
+const Icon: FunctionalComponent<
+  Pick<FontAwesomeIconProps, "icon" | "title">
+> = ({ icon, title }, { attrs }) =>
+  h(FontAwesomeIcon, {
+    ...attrs,
+    icon,
+    ...(title && { "aria-label": title, "aria-hidden": "false" }),
+  });
+Icon.props = ["icon", "title"];
+
 const storyteller = new URLSearchParams(location.search).get("storyteller");
 if (storyteller) {
   playerId.value = storyteller;
@@ -130,6 +145,6 @@ if (storyteller) {
   createApp(App)
     .use(createPinia())
     .use(i18n)
-    .component("font-awesome-icon", FontAwesomeIcon)
+    .component("font-awesome-icon", Icon)
     .mount("body");
 }

@@ -34,11 +34,13 @@
             {{ t("vote.timePerPlayer") }}
             <font-awesome-icon
               icon="circle-minus"
+              :title="t('vote.faster')"
               @mousedown.prevent="setSpeed(-500)"
             />
             {{ t("vote.seconds", { seconds: nomination.clock.speed / 1000 }) }}
             <font-awesome-icon
               icon="circle-plus"
+              :title="t('vote.slower')"
               @mousedown.prevent="setSpeed(500)"
             />
           </div>

@@ -14,8 +14,16 @@
         player.role?.team,
       ]"
     >
-      <div class="shroud" @click="toggleStatus()"></div>
-      <div class="life" @click="toggleStatus()"></div>
+      <div
+        class="shroud"
+        v-bind="statusControl(false)"
+        @click="toggleStatus()"
+      ></div>
+      <div
+        class="life"
+        v-bind="statusControl(true)"
+        @click="toggleStatus()"
+      ></div>
 
       <NightOrder :role="player.role" />
 
@@ -26,6 +34,15 @@
         :role="player.shownRole"
         @set-role="trigger('openShownRoleModal')"
       />
+
+      <button
+        v-if="pick"
+        class="pick"
+        :aria-pressed="pick.pressed"
+        @click="trigger(pick.trigger, player)"
+      >
+        {{ pick.label }}
+      </button>
 
       <div class="overlay">
         <font-awesome-icon
@@ -40,36 +57,11 @@
           :title="t('vote.handDown')"
           @click="trigger('vote')"
         />
-        <font-awesome-icon
-          icon="circle-xmark"
-          class="cancel"
-          :title="t('player.cancel')"
-          @click="trigger('cancel')"
-        />
-        <font-awesome-icon
-          icon="right-left"
-          class="swap"
-          :title="t('player.swapSeats')"
-          @click="trigger('swapPlayer', player)"
-        />
-        <font-awesome-icon
-          icon="rotate-right"
-          class="move"
-          :title="t('player.moveToSeat')"
-          @click="trigger('movePlayer', player)"
-        />
-        <font-awesome-icon
-          icon="hand-point-right"
-          class="nominate"
-          :title="t('player.nominate')"
-          @click="trigger('nominatePlayer', player)"
-        />
-        <font-awesome-icon
-          icon="hand-pointer"
-          class="choose"
-          :title="t('player.choose')"
-          @click="trigger('choosePlayer')"
-        />
+        <font-awesome-icon icon="circle-xmark" class="cancel" />
+        <font-awesome-icon icon="right-left" class="swap" />
+        <font-awesome-icon icon="rotate-right" class="move" />
+        <font-awesome-icon icon="hand-point-right" class="nominate" />
+        <font-awesome-icon icon="hand-pointer" class="choose" />
       </div>
 
       <font-awesome-icon
@@ -77,6 +69,7 @@
         icon="chair"
         class="seat"
         :class="{ highlight: player.delivered }"
+        :title="player.you ? t('player.yourSeat') : t('player.claimed')"
       />
 
       <font-awesome-icon
@@ -92,15 +85,11 @@
       </div>
 
       <div v-if="latestPrompt" class="prompt">
-        <font-awesome-icon :icon="answer.length ? 'eye' : 'hourglass-half'" />
+        <PromptStatus :prompt="latestPrompt" />
         {{ answer.join(", ") }}
       </div>
 
-      <div
-        class="name"
-        :class="{ active: isMenuOpen }"
-        @click="isMenuOpen = !isMenuOpen"
-      >
+      <div class="name" :class="{ active: isMenuOpen }" @click="select">
         <span>{{ player.name }}</span>
         <font-awesome-icon v-if="player.pronouns" icon="venus-mars" />
         <div v-if="player.pronouns" class="pronouns">
@@ -158,8 +147,8 @@
           </template>
           <template v-else>
             <li
-              v-if="player.you && canNominate"
-              @click="trigger('nominatePlayer')"
+              v-if="canNominate && mayNominate"
+              @click="trigger('nominatePlayer', player)"
             >
               <font-awesome-icon icon="hand-point-right" />
               {{ t("player.menu.nominate") }}
@@ -200,6 +189,7 @@
     <div
       v-if="game.view?.audience !== 'spectator'"
       class="reminder add"
+      :title="t('player.addReminder')"
       @click="trigger('openReminderModal')"
     >
       <span class="icon"></span>
@@ -225,6 +215,12 @@ export type Trigger =
   | "cancel"
   | "claimSeat"
   | "emptySeat";
+
+export type SeatPick = {
+  trigger: Trigger;
+  label: string;
+  pressed?: boolean;
+};
 </script>
 
 <script setup lang="ts">
@@ -235,9 +231,10 @@ import { isLocked } from "../../../server/src/clock.ts";
 import { type Player, useGameStore } from "../stores/game.ts";
 import { useUiStore } from "../stores/ui.ts";
 import NightOrder from "./NightOrder.vue";
+import PromptStatus from "./PromptStatus.vue";
 import Token from "./Token.vue";
 
-const props = defineProps<{ player: Player }>();
+const props = defineProps<{ player: Player; pick?: SeatPick }>();
 const emit = defineEmits<{ trigger: [method: Trigger, to?: Player] }>();
 const ui = useUiStore();
 const game = useGameStore();
@@ -255,6 +252,10 @@ const voteLocked = computed(() => {
 const canNominate = computed(
   () => game.view?.phase === "day" && !game.view.nomination,
 );
+const mayNominate = computed(() => {
+  const own = game.players.find(({ you }) => you);
+  return own && (!own.dead || props.player.role?.team === "traveler");
+});
 const latestPrompt = computed(() =>
   game.isStoryteller
     ? game.prompts.findLast(({ seatId }) => seatId === props.player.id)
@@ -277,13 +278,30 @@ function trigger(method: Trigger, to?: Player) {
   emit("trigger", method, to);
 }
 
+function select() {
+  if (props.pick) trigger(props.pick.trigger, props.player);
+  else isMenuOpen.value = !isMenuOpen.value;
+}
+
+function statusControl(publicFace: boolean) {
+  if (!game.isStoryteller || ui.isPublic !== publicFace) return {};
+  const { dead, ghostVoteUsed } = props.player;
+  const action = !dead
+    ? "kill"
+    : publicFace && !ghostVoteUsed
+      ? "useGhostVote"
+      : "revive";
+  return { role: "button", title: t(`player.${action}`) };
+}
+
 function updatePlayer(set: Parameters<typeof game.updateSeat>[0]["set"]) {
   return game.updateSeat({ seatId: props.player.id, set });
 }
 
 async function toggleStatus() {
   if (!game.isStoryteller) return;
-  const { dead, ghostVoteUsed } = props.player;
+  const { name, dead, ghostVoteUsed } = props.player;
+  if (!dead && !confirm(t("player.confirms.kill", { name }))) return;
   if (!ui.isPublic) await updatePlayer({ dead: !dead, ghostVoteUsed: false });
   else if (!dead) await updatePlayer({ dead: true });
   else if (ghostVoteUsed) {
@@ -333,8 +351,7 @@ async function changeName() {
     left: 0;
     position: absolute;
     width: 100%;
-    height: 45%;
-    cursor: pointer;
+    aspect-ratio: 20 / 9;
     transform: rotateX(0deg);
     transform-origin: top center;
     transition: transform 200ms ease-in-out;
@@ -348,7 +365,7 @@ async function changeName() {
       position: absolute;
       margin-left: -50%;
       width: 100%;
-      height: 100%;
+      height: 124%;
       left: 50%;
       top: -30%;
       opacity: 0;
@@ -389,7 +406,6 @@ async function changeName() {
     background-size: 100%;
     border: 3px solid black;
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-    cursor: pointer;
     transition: transform 200ms ease-in-out;
     transform: perspective(400px) rotateY(180deg);
     backface-visibility: hidden;
@@ -429,6 +445,11 @@ async function changeName() {
   &.traveler .life {
     filter: grayscale(100%);
   }
+}
+
+#townsquare:not(.spectator):not(.public) .player .shroud,
+#townsquare.public:not(.spectator) .player .life {
+  cursor: pointer;
 }
 
 #townsquare.public .player {
@@ -487,11 +508,25 @@ async function changeName() {
     padding-top: 100%;
   }
 }
+.player > .pick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  z-index: 4;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.player > .pick:hover ~ .overlay svg * {
+  fill: url(#demon);
+}
+
 .player .overlay svg {
   position: absolute;
   filter: drop-shadow(0 0 3px black);
   z-index: 2;
-  cursor: pointer;
   &.swap,
   &.move,
   &.nominate,
@@ -501,6 +536,7 @@ async function changeName() {
     width: 50%;
     height: 60%;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transition: all 250ms;
     transform: scale(0.2);
@@ -521,6 +557,7 @@ async function changeName() {
 
 #townsquare.vote .player.vote-yes .overlay svg.vote.fa-hand {
   opacity: 0.5;
+  visibility: visible;
   transform: scale(1);
 }
 
@@ -529,6 +566,7 @@ async function changeName() {
   .overlay
   svg.vote.fa-xmark {
   opacity: 0.25;
+  visibility: visible;
   transform: scale(1);
 }
 
@@ -536,17 +574,19 @@ async function changeName() {
 #townsquare.vote .player.vote-lock.vote-yes .overlay svg.vote.fa-hand,
 #townsquare.vote .player.vote-lock:not(.vote-yes) .overlay svg.vote.fa-xmark {
   opacity: 1;
+  visibility: visible;
   transform: scale(1);
 }
 
 #townsquare.vote:not(.spectator) .player .overlay svg.vote {
   pointer-events: all;
+  cursor: pointer;
 }
 
 li.from:not(.nominate) .player .overlay svg.cancel {
   opacity: 1;
+  visibility: visible;
   transform: scale(1);
-  pointer-events: all;
 }
 
 li.swap:not(.from) .player .overlay svg.swap,
@@ -554,8 +594,8 @@ li.move:not(.from) .player .overlay svg.move,
 li.nominate .player .overlay svg.nominate,
 li.choose .player .overlay svg.choose {
   opacity: 1;
+  visibility: visible;
   transform: scale(1);
-  pointer-events: all;
 }
 
 li.choose:not(.chosen) .player .overlay svg.choose {

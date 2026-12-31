@@ -112,6 +112,7 @@ export const prompts = pgTable("prompts", {
   count: integer().notNull(),
   seatIds: integer("seat_ids").array(),
   roles: text().array(),
+  seen: boolean().notNull().default(false),
 });
 
 export const infoCards = pgTable("info_cards", {

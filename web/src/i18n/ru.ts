@@ -87,11 +87,17 @@ export default {
   },
   player: {
     cancel: "Отмена",
-    swapSeats: "Поменяться местами",
-    moveToSeat: "Переместить на это место",
-    nominate: "Номинировать этого игрока",
-    choose: "Выбрать этого игрока",
+    swapSeats: "Поменять местами с игроком {name}",
+    moveToSeat: "Пересадить на место игрока {name}",
+    nominate: "Номинировать игрока {name}",
+    choose: "Выбрать игрока {name}",
     ghostVote: "Голос мертвеца",
+    kill: "Отметить смерть",
+    revive: "Вернуть к жизни",
+    useGhostVote: "Отметить, что голос мертвеца использован",
+    claimed: "Место занято игроком",
+    yourSeat: "Ваше место",
+    addReminder: "Добавить напоминание",
     menu: {
       changePronouns: "Изменить местоимения",
       rename: "Переименовать",
@@ -113,12 +119,18 @@ export default {
       pronouns: "Местоимения игрока",
       rename: "Имя игрока",
     },
+    confirms: {
+      kill: "Отметить смерть игрока {name}?",
+    },
   },
   townSquare: {
     otherCharacters: "Другие персонажи",
     demonBluffs: "Блефы демона",
     fabled: "Сказочники",
+    collapse: "Свернуть",
+    expand: "Развернуть",
     confirms: {
+      nominate: "Номинировать игрока {name}?",
       removePlayer: "Удалить игрока {name}?",
       clearSeat:
         "Персонаж, заметки и информация этого места будут удалены. Продолжить?",
@@ -127,6 +139,9 @@ export default {
   townInfo: {
     addMorePlayers: "Добавьте больше игроков!",
     by: "автор: {author}",
+    players: "Игроки",
+    alive: "Живые",
+    votes: "Голоса",
     night: "Ночь {day}",
     day: "День {day}",
     wins: {
@@ -152,6 +167,8 @@ export default {
     voteCount: "{count} голос за | {count} голоса за | {count} голосов за",
     majority: "(большинство: {count})",
     timePerPlayer: "Время на игрока:",
+    faster: "Быстрее",
+    slower: "Медленнее",
     seconds: "{seconds} с",
     countdown: "Отсчёт",
     start: "Старт",
@@ -179,7 +196,12 @@ export default {
     clickSeats: "Нажимайте на места, чтобы выбрать.",
     open: "Показать персонажей",
     confirm: "Подтвердить",
-    waiting: "ответа пока нет",
+    cancel: "Отменить",
+    status: {
+      sent: "игрок ещё не открыл запрос",
+      seen: "игрок видит запрос, ответа нет",
+      answered: "ответ получен",
+    },
   },
   errors: {
     CONFLICT: "Сейчас это сделать нельзя.",
@@ -196,6 +218,9 @@ export default {
     fabled: "Сказочники",
   },
   modals: {
+    close: "Закрыть",
+    maximize: "Развернуть",
+    minimize: "Свернуть",
     edition: {
       selectEdition: "Выберите редакцию:",
       customScript: "Собственный скрипт / персонажи",
@@ -308,6 +333,7 @@ export default {
       history: "История информации: {name}",
       new: "Новая информация от рассказчика",
       empty: "Пока ничего нет.",
+      ok: "Понятно",
       yes: "Да",
       no: "Нет",
     },

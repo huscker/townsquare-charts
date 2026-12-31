@@ -13,6 +13,7 @@
         v-for="(player, index) in game.players"
         :key="player.id"
         :player="player"
+        :pick="pickOf(index, player)"
         :class="{
           from: Math.max(swap, move, nominate) === index,
           swap: swap > -1,
@@ -35,10 +36,12 @@
         <span v-else>{{ t("townSquare.otherCharacters") }}</span>
         <font-awesome-icon
           icon="circle-xmark"
+          :title="t('townSquare.collapse')"
           @click.stop="isBluffsOpen = !isBluffsOpen"
         />
         <font-awesome-icon
           icon="circle-plus"
+          :title="t('townSquare.expand')"
           @click.stop="isBluffsOpen = !isBluffsOpen"
         />
       </h3>
@@ -62,10 +65,12 @@
         <span>{{ t("townSquare.fabled") }}</span>
         <font-awesome-icon
           icon="circle-xmark"
+          :title="t('townSquare.collapse')"
           @click.stop="isFabledOpen = !isFabledOpen"
         />
         <font-awesome-icon
           icon="circle-plus"
+          :title="t('townSquare.expand')"
           @click.stop="isFabledOpen = !isFabledOpen"
         />
       </h3>
@@ -96,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import { onKeyStroke } from "@vueuse/core";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { type Player as PlayerModel, useGameStore } from "../stores/game.ts";
@@ -122,6 +128,33 @@ const isFabledOpen = ref(true);
 const choosing = computed(
   () => game.openPrompt?.kind === "players" && !game.view?.nomination,
 );
+
+function pickOf(index: number, { id, name }: PlayerModel) {
+  const pick = (trigger: Trigger, label: string, pressed?: boolean) => ({
+    trigger,
+    label,
+    pressed,
+  });
+  if (choosing.value) {
+    return pick(
+      "choosePlayer",
+      t("player.choose", { name }),
+      ui.chosenSeats.includes(id),
+    );
+  }
+  if (nominate.value > -1) {
+    return pick("nominatePlayer", t("player.nominate", { name }));
+  }
+  if (index === Math.max(swap.value, move.value)) {
+    return pick("cancel", t("player.cancel"));
+  }
+  if (swap.value > -1) {
+    return pick("swapPlayer", t("player.swapSeats", { name }));
+  }
+  if (move.value > -1) {
+    return pick("movePlayer", t("player.moveToSeat", { name }));
+  }
+}
 
 async function removeFabled(role: string) {
   if (game.isStoryteller) await game.removeFabled({ role });
@@ -198,7 +231,7 @@ async function nominatePlayer(index: number, to?: PlayerModel) {
     if (!selected) nominate.value = index;
   } else if (game.isStoryteller) {
     await game.nominate({ nominatorSeatId: from.id, nomineeSeatId: to.id });
-  } else {
+  } else if (confirm(t("townSquare.confirms.nominate", { name: to.name }))) {
     await game.nominate({ nomineeSeatId: to.id });
   }
 }
@@ -229,6 +262,8 @@ function cancel() {
   swap.value = -1;
   nominate.value = -1;
 }
+
+onKeyStroke("Escape", cancel, { eventName: "keyup" });
 
 const triggers: Record<Trigger, (index: number, to?: PlayerModel) => unknown> =
   {

@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { useDocumentVisibility } from "@vueuse/core";
 import { watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { type Prompt, useGameStore } from "../stores/game.ts";
@@ -28,6 +29,17 @@ const props = defineProps<{ prompt: Prompt }>();
 const ui = useUiStore();
 const game = useGameStore();
 const { t } = useI18n();
+const visibility = useDocumentVisibility();
+
+watch(
+  [() => props.prompt.id, visibility],
+  async ([id, state]) => {
+    if (state === "visible" && !props.prompt.seen) {
+      await game.seePrompt({ id });
+    }
+  },
+  { immediate: true },
+);
 
 watch(
   () => props.prompt.id,

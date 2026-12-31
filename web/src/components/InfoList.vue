@@ -3,13 +3,20 @@
     <li v-if="!entries.length">{{ t("modals.info.empty") }}</li>
     <li v-for="entry in entries" :key="entry.key">
       <template v-if="entry.kind === 'prompt'">
-        <font-awesome-icon
-          :icon="entry.answer.length ? 'eye' : 'hourglass-half'"
-        />
+        <PromptStatus :prompt="entry.prompt" />
         <span>{{ t(`prompt.${entry.prompt.kind}`, entry.prompt.count) }}</span>
         <em>{{
-          entry.answer.length ? entry.answer.join(", ") : t("prompt.waiting")
+          entry.answer.length
+            ? entry.answer.join(", ")
+            : t(`prompt.status.${game.promptStatus(entry.prompt)}`)
         }}</em>
+        <span
+          v-if="game.isStoryteller && !entry.answer.length"
+          class="button"
+          @click="game.cancelPrompt({ id: entry.prompt.id })"
+        >
+          {{ t("prompt.cancel") }}
+        </span>
       </template>
       <template v-else>
         <font-awesome-icon icon="envelope" />
@@ -37,6 +44,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { type InfoCard, type Prompt, useGameStore } from "../stores/game.ts";
+import PromptStatus from "./PromptStatus.vue";
 import Token from "./Token.vue";
 
 const props = defineProps<{ prompts: Prompt[]; cards: InfoCard[] }>();

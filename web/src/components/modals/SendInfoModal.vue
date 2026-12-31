@@ -13,6 +13,8 @@
       <li
         v-for="seat in game.players"
         :key="seat.id"
+        role="button"
+        :aria-pressed="seatIds.includes(seat.id)"
         :class="{ selected: seatIds.includes(seat.id) }"
         @click="seatIds = toggled(seatIds, seat.id)"
       >
@@ -29,6 +31,8 @@
       <div class="button-group">
         <div
           class="button"
+          role="button"
+          :aria-pressed="yes === true"
           :class="{ townsfolk: yes === true }"
           @click="yes = yes === true ? undefined : true"
         >
@@ -36,6 +40,8 @@
         </div>
         <div
           class="button"
+          role="button"
+          :aria-pressed="yes === false"
           :class="{ demon: yes === false }"
           @click="yes = yes === false ? undefined : false"
         >

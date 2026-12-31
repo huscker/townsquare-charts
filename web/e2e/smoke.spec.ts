@@ -2,7 +2,6 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   answer,
   claimSeat,
-  clickBelowShroud,
   host,
   ownRole,
   seats,
@@ -22,7 +21,7 @@ test("players see only their own character and everyone keeps their view on relo
   }
 
   for (const [index, role] of ["Drunk", "Imp", "Empath"].entries()) {
-    await clickBelowShroud(seats(storyteller).nth(index).locator(".token"));
+    await seats(storyteller).nth(index).locator(".token").click();
     await tokenNamed(storyteller, role).click();
   }
   await useSeatMenu(storyteller, 0, "Shown character");

@@ -12,11 +12,13 @@
         <font-awesome-icon
           class="top-right-button"
           :icon="['fas', isMaximized ? 'window-minimize' : 'window-maximize']"
+          :title="isMaximized ? t('modals.minimize') : t('modals.maximize')"
           @click="isMaximized = !isMaximized"
         />
         <font-awesome-icon
           class="top-right-button"
           icon="circle-xmark"
+          :title="t('modals.close')"
           @click="emit('close')"
         />
       </div>
@@ -29,8 +31,10 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 const emit = defineEmits<{ close: [] }>();
+const { t } = useI18n();
 const isMaximized = ref(false);
 </script>
 

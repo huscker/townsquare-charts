@@ -156,6 +156,8 @@ test("every storyteller-only procedure rejects anyone else", async () => {
       player.prompt.cancel({ code, id: before.prompts[0].id }),
     "prompt.answer on another seat": () =>
       player.prompt.answer({ code, id: before.prompts[0].id, seatIds: [ann] }),
+    "prompt.see on another seat": () =>
+      player.prompt.see({ code, id: before.prompts[0].id }),
     "infoCard.create": () =>
       player.infoCard.create({ code, seatId: ann, text: "Hello" }),
   };
@@ -1397,7 +1399,7 @@ test("players see only their own prompts and info cards, spectators none", async
   );
 
   const { prompts, infoCards } = await storytellerView(code);
-  const unanswered = { seatIds: null, roles: null };
+  const unanswered = { seatIds: null, roles: null, seen: false };
   expect(prompts).toEqual([
     {
       ...generated(prompts[0]),
@@ -1470,6 +1472,15 @@ test("prompt answers need exactly the asked number of distinct known items", asy
   await st.prompt.create({ code, seatId: ann, kind: "characters", count: 2 });
   const [players, characters] = (await storytellerView(code)).prompts;
   const annie = caller("ann-id");
+  expect(players.seen).toBe(false);
+  await expect(st.prompt.see({ code, id: players.id })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  await annie.prompt.see({ code, id: players.id });
+  expect((await storytellerView(code)).prompts).toMatchObject([
+    { id: players.id, seen: true },
+    { id: characters.id, seen: false },
+  ]);
   const invalid = {
     "too few": () =>
       annie.prompt.answer({ code, id: players.id, seatIds: [bob] }),

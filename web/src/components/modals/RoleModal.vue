@@ -74,11 +74,13 @@ const title = computed(() =>
       )
     : t("modals.role.chooseForBluff"),
 );
+const good = new Set(["townsfolk", "outsider"]);
 const availableRoles = computed(() => [
   ...[...game.roles.values()].filter(
     (role) =>
       props.playerIndex >= 0 ||
-      !game.players.some((seat) => seat.role?.id === role.id),
+      (good.has(role.team) &&
+        !game.players.some((seat) => seat.role?.id === role.id)),
   ),
   undefined,
 ]);

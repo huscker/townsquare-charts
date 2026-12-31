@@ -332,6 +332,11 @@ export const useGameStore = defineStore("game", () => {
       .map(({ name }) => name);
   }
 
+  function promptStatus({ seatIds, roles, seen }: Prompt) {
+    if (seatIds || roles) return "answered";
+    return seen ? "seen" : "sent";
+  }
+
   function answerNames(answer: {
     seatIds: number[] | null;
     roles: string[] | null;
@@ -456,6 +461,8 @@ export const useGameStore = defineStore("game", () => {
   const vote = mutate(trpc.vote.set);
   const wake = mutate(trpc.prompt.create);
   const answerPrompt = mutate(trpc.prompt.answer);
+  const seePrompt = mutate(trpc.prompt.see);
+  const cancelPrompt = mutate(trpc.prompt.cancel);
   const sendInfo = mutate(trpc.infoCard.create);
 
   function setRole(player: Player, selected?: Role) {
@@ -519,6 +526,7 @@ export const useGameStore = defineStore("game", () => {
     localize,
     reminderName,
     seatNames,
+    promptStatus,
     answerNames,
     host,
     join,
@@ -559,6 +567,8 @@ export const useGameStore = defineStore("game", () => {
     vote,
     wake,
     answerPrompt,
+    seePrompt,
+    cancelPrompt,
     sendInfo,
     setRole,
     setBluff,
