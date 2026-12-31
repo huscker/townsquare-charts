@@ -198,8 +198,8 @@ export default {
     confirm: "Подтвердить",
     cancel: "Отменить",
     status: {
-      sent: "игрок ещё не открыл запрос",
-      seen: "игрок видит запрос, ответа нет",
+      sent: "не просмотрен",
+      seen: "просмотрен, ответа пока нет",
       answered: "ответ получен",
     },
   },
@@ -220,7 +220,7 @@ export default {
   modals: {
     close: "Закрыть",
     maximize: "Развернуть",
-    minimize: "Свернуть",
+    minimize: "Обычный размер",
     edition: {
       selectEdition: "Выберите редакцию:",
       customScript: "Собственный скрипт / персонажи",

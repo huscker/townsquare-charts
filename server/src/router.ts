@@ -120,15 +120,6 @@ async function ownSeat(ctx: GameContext, seatId: number) {
   return seat;
 }
 
-async function findPrompt(ctx: GameContext, id: number) {
-  const [prompt] = await ctx.db
-    .select()
-    .from(prompts)
-    .where(and(eq(prompts.id, id), seatInGame(ctx, prompts.seatId)));
-  if (!prompt) throw new TRPCError({ code: "NOT_FOUND" });
-  return prompt;
-}
-
 async function heldSeat({ db, game, playerId }: GameContext) {
   const [seat] = await db
     .select()
@@ -171,7 +162,7 @@ function seatInGame({ db, game }: GameContext, column: AnyColumn) {
 async function removeOne(
   { db }: GameContext,
   table: PgTable,
-  match: SQL,
+  match: SQL | undefined,
   scope: SQL,
 ) {
   const removed = await db.delete(table).where(and(match, scope)).returning();
@@ -867,19 +858,22 @@ export const appRouter = t.router({
         removeOne(
           ctx,
           prompts,
-          eq(prompts.id, input.id),
+          and(
+            eq(prompts.id, input.id),
+            isNull(prompts.seatIds),
+            isNull(prompts.roles),
+          ),
           seatInGame(ctx, prompts.seatId),
         ),
       ),
     see: gameProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-      const prompt = await findPrompt(ctx, input.id);
-      if ((await callerSeat(ctx)).id !== prompt.seatId) {
-        throw new TRPCError({ code: "FORBIDDEN" });
-      }
-      await ctx.db
+      const seat = await callerSeat(ctx);
+      const seen = await ctx.db
         .update(prompts)
         .set({ seen: true })
-        .where(eq(prompts.id, prompt.id));
+        .where(and(eq(prompts.id, input.id), eq(prompts.seatId, seat.id)))
+        .returning({ id: prompts.id });
+      if (!seen.length) throw new TRPCError({ code: "NOT_FOUND" });
     }),
     answer: gameProcedure
       .input(idInput)
@@ -890,7 +884,13 @@ export const appRouter = t.router({
         ]),
       )
       .mutation(async ({ ctx, input }) => {
-        const prompt = await findPrompt(ctx, input.id);
+        const [prompt] = await ctx.db
+          .select()
+          .from(prompts)
+          .where(
+            and(eq(prompts.id, input.id), seatInGame(ctx, prompts.seatId)),
+          );
+        if (!prompt) throw new TRPCError({ code: "NOT_FOUND" });
         await ownSeat(ctx, prompt.seatId);
         if (!isStoryteller(ctx) && (prompt.seatIds || prompt.roles)) {
           throw new TRPCError({ code: "CONFLICT" });

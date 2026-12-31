@@ -77,7 +77,7 @@
         icon="check-to-slot"
         class="has-vote"
         :title="t('player.ghostVote')"
-        @click="updatePlayer({ ghostVoteUsed: true })"
+        @click="game.isStoryteller && updatePlayer({ ghostVoteUsed: true })"
       />
 
       <div class="marked">
@@ -89,7 +89,11 @@
         {{ answer.join(", ") }}
       </div>
 
-      <div class="name" :class="{ active: isMenuOpen }" @click="select">
+      <div
+        class="name"
+        :class="{ active: isMenuOpen }"
+        @click="isMenuOpen = !isMenuOpen"
+      >
         <span>{{ player.name }}</span>
         <font-awesome-icon v-if="player.pronouns" icon="venus-mars" />
         <div v-if="player.pronouns" class="pronouns">
@@ -276,11 +280,6 @@ const zoom = computed(() => {
 function trigger(method: Trigger, to?: Player) {
   isMenuOpen.value = false;
   emit("trigger", method, to);
-}
-
-function select() {
-  if (props.pick) trigger(props.pick.trigger, props.player);
-  else isMenuOpen.value = !isMenuOpen.value;
 }
 
 function statusControl(publicFace: boolean) {
@@ -515,11 +514,15 @@ async function changeName() {
   width: 100%;
   aspect-ratio: 1;
   z-index: 4;
-  opacity: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: transparent;
   cursor: pointer;
 }
 
-.player > .pick:hover ~ .overlay svg * {
+.player > .pick:is(:hover, :focus-visible) ~ .overlay svg * {
   fill: url(#demon);
 }
 

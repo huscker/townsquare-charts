@@ -26,7 +26,7 @@
       ></PromptPanel>
       <TownInfo v-else></TownInfo>
     </transition>
-    <TownSquare></TownSquare>
+    <TownSquare ref="townSquare"></TownSquare>
     <Menu ref="menu"></Menu>
     <EditionModal />
     <FabledModal />
@@ -70,6 +70,7 @@ const ui = useUiStore();
 const game = useGameStore();
 const { t } = useI18n();
 const menu = useTemplateRef("menu");
+const townSquare = useTemplateRef("townSquare");
 
 useTitle(
   computed(() => t(ui.isPublic ? "title.townSquare" : "title.grimoire")),
@@ -110,7 +111,8 @@ onKeyStroke(
         menu.value?.switchPhase();
         break;
       case "escape":
-        ui.toggleModal();
+        if (ui.modal) ui.toggleModal();
+        else townSquare.value?.cancel();
     }
   },
   { eventName: "keyup" },
