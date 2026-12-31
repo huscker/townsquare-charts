@@ -30,8 +30,15 @@ const log: Log = (event) => {
 };
 console.log(`run: ${dir}`);
 
-const site = await startSite(`${dir}pglite`, log);
-const browser = await launch(env.SIM_CHROMIUM, env.HTTPS_PROXY);
+const site = env.SIM_SITE
+  ? { url: new URL(env.SIM_SITE).href, stop() {} }
+  : await startSite(`${dir}pglite`, log);
+const origin = new URL(site.url).origin;
+const browser = await launch(
+  env.SIM_CHROMIUM,
+  env.HTTPS_PROXY,
+  new URL(site.url).hostname,
+);
 const chat = createChat((message) =>
   log({
     type: "chat",
@@ -45,7 +52,6 @@ const pages = await Promise.all(
     openPage(browser, (text) => log({ type: "browser", agent: name, text })),
   ),
 );
-const origin = new URL(site.url).origin;
 const docs = env.SIM_DOCS ?? `${env.HOME}/work/huscker/botc-materials`;
 const tools = serveTools(
   port,

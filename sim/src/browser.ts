@@ -5,11 +5,17 @@ import {
   type Page,
 } from "playwright-core";
 
-export const launch = (executablePath?: string, proxy?: string) =>
+export const launch = (
+  executablePath: string | undefined,
+  proxy: string | undefined,
+  site: string,
+) =>
   chromium.launch({
     executablePath,
     headless: true,
-    proxy: proxy ? { server: proxy, bypass: "localhost,127.0.0.1" } : undefined,
+    proxy: proxy
+      ? { server: proxy, bypass: `localhost,127.0.0.1,${site}` }
+      : undefined,
   });
 
 export async function openPage(

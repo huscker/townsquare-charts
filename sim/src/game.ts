@@ -62,21 +62,15 @@ export async function play(options: {
     await storyteller.turn(
       `Пора номинаций дня ${day}. Объяви на площади, что номинации открыты.`,
     );
-    let count = 0;
-    for (let pass = 0; pass < 2; pass++) {
-      const before = count;
-      for (const player of players) {
-        if (phase() !== "day" || count >= 3) return;
-        await player.turn(
-          `Идут номинации дня ${day}. Если хочешь номинировать кого-то на казнь, сделай это на сайте и коротко объясни на площади почему. Если не хочешь, ничего не делай.`,
-        );
-        const nomination = view()?.nomination;
-        if (nomination && ["pending", "voting"].includes(nomination.status)) {
-          count++;
-          await vote(nomination);
-        }
+    for (let count = 0; count < 3 && phase() === "day"; count++) {
+      await everyone(
+        `Идут номинации дня ${day}. Если хочешь номинировать кого-то на казнь, сделай это на сайте и коротко объясни на площади почему. Если не хочешь, ничего не делай.`,
+      );
+      const nomination = view()?.nomination;
+      if (!nomination || !["pending", "voting"].includes(nomination.status)) {
+        return;
       }
-      if (count === before) return;
+      await vote(nomination);
     }
   }
 
@@ -99,11 +93,9 @@ export async function play(options: {
       `Наступил день ${number}. Объяви на площади, что случилось ночью, и открой обсуждение.`,
     );
     for (let round = 1; round <= rounds; round++) {
-      for (const player of players) {
-        await player.turn(
-          `День ${number}, обсуждение, раунд ${round} из ${rounds}. Прочитай новые сообщения и включись в разговор на площади или в личке. Можешь задать вопрос Рассказчику в личке.`,
-        );
-      }
+      await everyone(
+        `День ${number}, обсуждение, раунд ${round} из ${rounds}. Прочитай новые сообщения и включись в разговор на площади или в личке. Можешь задать вопрос Рассказчику в личке.`,
+      );
       await storyteller.turn(
         `Раунд обсуждения ${round} закончился. Прочитай чат, ответь игрокам в личке и помоги растерянным.`,
       );

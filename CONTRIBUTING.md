@@ -77,7 +77,7 @@ $ npm run e2e
 $ npm run sim
 ```
 
-`npm run sim` needs the `claude` CLI logged in. It reads the Storyteller's and players' documents from `SIM_DOCS` (`ru/rules-explanation.md`, `ru/rulebook.txt` and `en/trouble-brewing-almanac.txt`), which are not part of the repository. On NixOS, point `SIM_CHROMIUM` at a Chromium binary. Other settings: `SIM_PLAYERS`, `SIM_ST_MODEL`, `SIM_PLAYER_MODEL`, `SIM_ST_EFFORT`, `SIM_PLAYER_EFFORT`, `SIM_ROUNDS`, `SIM_MAX_DAYS`, `SIM_TURN_MS`, `SIM_MCP_PORT`, and `SIM_STOP=setup` to stop once everyone is seated. Each run writes `events.jsonl` and `report.md` under `sim/runs`.
+`npm run sim` needs the `claude` CLI logged in. It reads the Storyteller's and players' documents from `SIM_DOCS` (`ru/rules-explanation.md`, `ru/rulebook.txt` and `en/trouble-brewing-almanac.txt`), which are not part of the repository. On NixOS, point `SIM_CHROMIUM` at a Chromium binary. Each player takes the persona at its position in `sim/prompts/personas.md`, so the file needs at least as many personas as there are players. `SIM_SITE=https://…` plays on a running instance instead of a fresh local one. Other settings: `SIM_PLAYERS`, `SIM_ST_MODEL`, `SIM_PLAYER_MODEL`, `SIM_ST_EFFORT`, `SIM_PLAYER_EFFORT`, `SIM_ROUNDS`, `SIM_MAX_DAYS`, `SIM_TURN_MS`, `SIM_MCP_PORT`, and `SIM_STOP=setup` to stop once everyone is seated. Each run writes `events.jsonl` and `report.md` under `sim/runs`.
 
 ## Project Structure
 

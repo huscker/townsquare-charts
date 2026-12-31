@@ -47,6 +47,10 @@ const night = (order: "firstNight" | "otherNight", reminder: keyof Role) =>
     .map((role) => `- ${role.name_ru} (${role.name}): ${role[reminder]}`)
     .join("\n");
 
+const personas = template("personas")
+  .split(/^---$/m)
+  .map((persona) => persona.trim());
+
 const nights = `## Первая ночь\n\nСначала приспешники узнают друг друга и Демона, а Демон узнаёт приспешников и три не занятые добрые роли (см. правила).\n\n${night("firstNight", "firstNightReminder")}\n\n## Остальные ночи\n\n${night("otherNight", "otherNightReminder")}`;
 
 export function writePrompts(
@@ -56,6 +60,11 @@ export function writePrompts(
   storyteller: string,
   players: string[],
 ) {
+  if (players.length > personas.length) {
+    throw new Error(
+      `${players.length} players but only ${personas.length} personas`,
+    );
+  }
   const rules = read(`${docs}/ru/rules-explanation.md`);
   const shared = {
     rules,
@@ -70,8 +79,11 @@ export function writePrompts(
     files.set(name, file);
   };
   write(storyteller, fill(template("storyteller"), { ...shared, url, nights }));
-  for (const name of players) {
-    write(name, fill(template("player"), { ...shared, name }));
+  for (const [index, name] of players.entries()) {
+    write(
+      name,
+      fill(template("player"), { ...shared, name, persona: personas[index] }),
+    );
   }
   return files;
 }
