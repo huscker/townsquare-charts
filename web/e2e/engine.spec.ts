@@ -2,7 +2,6 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   answer,
   claimSeat,
-  clickBelowShroud,
   host,
   ownRole,
   seats,
@@ -40,7 +39,7 @@ test("the storyteller hosts and four players claim seats", async ({
 
 test("starting the game delivers the placed characters at night", async () => {
   for (const [index, role] of roles.entries()) {
-    await clickBelowShroud(seats(storyteller).nth(index).locator(".token"));
+    await seats(storyteller).nth(index).locator(".token").click();
     await tokenNamed(storyteller, role).click();
   }
   answer(storyteller);
@@ -63,8 +62,14 @@ test("a night prompt is answered on the device and an info card arrives", async 
     .getByText("Choose 1 player", { exact: true })
     .click();
   await expect(ann.locator(".prompt-panel h3")).toHaveText("Choose 1 player");
-  await seats(ann).nth(2).locator(".overlay .choose").click();
+  await expect(
+    seats(storyteller).nth(0).getByRole("img", { name: "seen, no answer yet" }),
+  ).toBeVisible();
+  await ann.getByRole("button", { name: "Choose Cid" }).click();
   await expect(ann.locator(".prompt-panel em")).toHaveText("Cid");
+  await expect(
+    ann.getByRole("button", { name: "Choose Cid", pressed: true }),
+  ).toBeVisible();
   await snap(ann, "prompt-player");
   await ann.locator(".prompt-panel .button").click();
   await expect(ann.locator(".prompt-panel")).toHaveCount(0);
@@ -80,7 +85,7 @@ test("a night prompt is answered on the device and an info card arrives", async 
   await expect(card).toContainText("You saw them at night");
   await expect(card).toContainText("Cid");
   await snap(bob, "info-card-player");
-  await bob.locator(".modal .top-right-button").last().click();
+  await bob.getByText("Got it", { exact: true }).click();
   await expect(bob.locator(".modal")).toHaveCount(0);
   await expect(storyteller.locator(".modal")).toHaveCount(0);
 });
@@ -91,8 +96,8 @@ test("a day nomination goes to a vote that completes and closes", async () => {
   await expect(storyteller.locator(".info")).toContainText("Day 1");
   await expect(storyteller.locator("#app.night")).toHaveCount(0);
 
-  await useSeatMenu(cid, 2, "Nominate");
-  await seats(cid).nth(3).locator(".overlay .nominate").click();
+  answer(cid);
+  await useSeatMenu(cid, 3, "Nominate");
   await expect(vote(storyteller)).toContainText("Cid nominated Dee!");
   await voteButton(storyteller, "Open vote").click();
   for (const page of [ann, bob]) {
@@ -127,7 +132,11 @@ test("the marked nominee shows in the history and the storyteller kills them", a
   }
   await snap(ann, "history-player");
 
-  await seats(storyteller).nth(3).locator(".shroud").click();
+  answer(storyteller);
+  await seats(storyteller)
+    .nth(3)
+    .getByRole("button", { name: "Mark as dead" })
+    .click();
   await expect(seats(ann).nth(3).locator(".player")).toHaveClass(/dead/);
   await snap(storyteller, "day-storyteller");
 

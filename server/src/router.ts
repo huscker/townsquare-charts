@@ -120,6 +120,15 @@ async function ownSeat(ctx: GameContext, seatId: number) {
   return seat;
 }
 
+async function findPrompt(ctx: GameContext, id: number) {
+  const [prompt] = await ctx.db
+    .select()
+    .from(prompts)
+    .where(and(eq(prompts.id, id), seatInGame(ctx, prompts.seatId)));
+  if (!prompt) throw new TRPCError({ code: "NOT_FOUND" });
+  return prompt;
+}
+
 async function heldSeat({ db, game, playerId }: GameContext) {
   const [seat] = await db
     .select()
@@ -862,6 +871,16 @@ export const appRouter = t.router({
           seatInGame(ctx, prompts.seatId),
         ),
       ),
+    see: gameProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+      const prompt = await findPrompt(ctx, input.id);
+      if ((await callerSeat(ctx)).id !== prompt.seatId) {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+      await ctx.db
+        .update(prompts)
+        .set({ seen: true })
+        .where(eq(prompts.id, prompt.id));
+    }),
     answer: gameProcedure
       .input(idInput)
       .input(
@@ -871,13 +890,7 @@ export const appRouter = t.router({
         ]),
       )
       .mutation(async ({ ctx, input }) => {
-        const [prompt] = await ctx.db
-          .select()
-          .from(prompts)
-          .where(
-            and(eq(prompts.id, input.id), seatInGame(ctx, prompts.seatId)),
-          );
-        if (!prompt) throw new TRPCError({ code: "NOT_FOUND" });
+        const prompt = await findPrompt(ctx, input.id);
         await ownSeat(ctx, prompt.seatId);
         if (!isStoryteller(ctx) && (prompt.seatIds || prompt.roles)) {
           throw new TRPCError({ code: "CONFLICT" });

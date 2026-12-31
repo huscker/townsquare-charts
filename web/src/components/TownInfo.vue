@@ -3,6 +3,7 @@
     <li
       class="edition"
       :class="['edition-' + game.edition.id]"
+      :title="game.edition.name ?? t('modals.edition.customScript')"
       :style="{
         backgroundImage: `url(${
           game.edition.logo && ui.isImageOptIn
@@ -25,27 +26,44 @@
       </span>
       <span>
         {{ game.players.length }}
-        <font-awesome-icon class="players" icon="users" />
+        <font-awesome-icon
+          class="players"
+          icon="users"
+          :title="t('townInfo.players')"
+        />
       </span>
       <span>
         {{ teams.alive }}
-        <font-awesome-icon class="alive" icon="heart-pulse" />
+        <font-awesome-icon
+          class="alive"
+          icon="heart-pulse"
+          :title="t('townInfo.alive')"
+        />
       </span>
       <span>
         {{ teams.votes }}
-        <font-awesome-icon class="votes" icon="check-to-slot" />
+        <font-awesome-icon
+          class="votes"
+          icon="check-to-slot"
+          :title="t('townInfo.votes')"
+        />
       </span>
     </li>
     <li v-if="game.players.length - teams.traveler >= 5">
       <span>
         {{ teams.townsfolk }}
-        <font-awesome-icon class="townsfolk" icon="user-group" />
+        <font-awesome-icon
+          class="townsfolk"
+          icon="user-group"
+          :title="t('teams.townsfolk')"
+        />
       </span>
       <span>
         {{ teams.outsider }}
         <font-awesome-icon
           class="outsider"
           :icon="teams.outsider > 1 ? 'user-group' : 'user'"
+          :title="t('teams.outsider')"
         />
       </span>
       <span>
@@ -53,6 +71,7 @@
         <font-awesome-icon
           class="minion"
           :icon="teams.minion > 1 ? 'user-group' : 'user'"
+          :title="t('teams.minion')"
         />
       </span>
       <span>
@@ -60,6 +79,7 @@
         <font-awesome-icon
           class="demon"
           :icon="teams.demon > 1 ? 'user-group' : 'user'"
+          :title="t('teams.demon')"
         />
       </span>
       <span v-if="teams.traveler">
@@ -67,6 +87,7 @@
         <font-awesome-icon
           class="traveler"
           :icon="teams.traveler > 1 ? 'user-group' : 'user'"
+          :title="t('teams.traveler')"
         />
       </span>
     </li>

@@ -85,11 +85,17 @@ export default {
   },
   player: {
     cancel: "Cancel",
-    swapSeats: "Swap seats with this player",
-    moveToSeat: "Move player to this seat",
-    nominate: "Nominate this player",
-    choose: "Choose this player",
+    swapSeats: "Swap seats with {name}",
+    moveToSeat: "Move to the seat of {name}",
+    nominate: "Nominate {name}",
+    choose: "Choose {name}",
     ghostVote: "Ghost vote",
+    kill: "Mark as dead",
+    revive: "Bring back to life",
+    useGhostVote: "Mark the ghost vote as used",
+    claimed: "A player sits here",
+    yourSeat: "Your seat",
+    addReminder: "Add a reminder",
     menu: {
       changePronouns: "Change Pronouns",
       rename: "Rename",
@@ -111,12 +117,18 @@ export default {
       pronouns: "Player pronouns",
       rename: "Player name",
     },
+    confirms: {
+      kill: "Mark {name} as dead?",
+    },
   },
   townSquare: {
     otherCharacters: "Other characters",
     demonBluffs: "Demon bluffs",
     fabled: "Fabled",
+    collapse: "Collapse",
+    expand: "Expand",
     confirms: {
+      nominate: "Nominate {name}?",
       removePlayer: "Do you really want to remove {name}?",
       clearSeat:
         "The seat's character, notes and info will be cleared. Continue?",
@@ -125,6 +137,9 @@ export default {
   townInfo: {
     addMorePlayers: "Please add more players!",
     by: "by {author}",
+    players: "Players",
+    alive: "Alive",
+    votes: "Votes",
     night: "Night {day}",
     day: "Day {day}",
     wins: {
@@ -150,6 +165,8 @@ export default {
     voteCount: "{count} vote in favor | {count} votes in favor",
     majority: "(majority is {count})",
     timePerPlayer: "Time per player:",
+    faster: "Faster",
+    slower: "Slower",
     seconds: "{seconds}s",
     countdown: "Countdown",
     start: "Start",
@@ -175,7 +192,12 @@ export default {
     clickSeats: "Click the seats to choose.",
     open: "Show characters",
     confirm: "Confirm",
-    waiting: "no answer yet",
+    cancel: "Cancel",
+    status: {
+      sent: "not seen yet",
+      seen: "seen, no answer yet",
+      answered: "answered",
+    },
   },
   errors: {
     CONFLICT: "This can't be done right now.",
@@ -192,6 +214,9 @@ export default {
     fabled: "Fabled",
   },
   modals: {
+    close: "Close",
+    maximize: "Maximize",
+    minimize: "Restore",
     edition: {
       selectEdition: "Select an edition:",
       customScript: "Custom Script / Characters",
@@ -302,6 +327,7 @@ export default {
       history: "Info history: {name}",
       new: "New info from the storyteller",
       empty: "Nothing yet.",
+      ok: "Got it",
       yes: "Yes",
       no: "No",
     },

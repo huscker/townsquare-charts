@@ -48,7 +48,7 @@ export default {
       title: "Персонажи",
       selectEdition: "Выбрать редакцию",
       chooseAssign: "Выбрать и назначить",
-      addFabled: "Добавить легендарного",
+      addFabled: "Добавить сказочника",
       removeAll: "Убрать всех",
     },
     help: {
@@ -87,11 +87,17 @@ export default {
   },
   player: {
     cancel: "Отмена",
-    swapSeats: "Поменяться местами",
-    moveToSeat: "Переместить на это место",
-    nominate: "Выдвинуть этого игрока",
-    choose: "Выбрать этого игрока",
+    swapSeats: "Поменять местами с игроком {name}",
+    moveToSeat: "Пересадить на место игрока {name}",
+    nominate: "Номинировать игрока {name}",
+    choose: "Выбрать игрока {name}",
     ghostVote: "Голос мертвеца",
+    kill: "Отметить смерть",
+    revive: "Вернуть к жизни",
+    useGhostVote: "Отметить, что голос мертвеца использован",
+    claimed: "Место занято игроком",
+    yourSeat: "Ваше место",
+    addReminder: "Добавить напоминание",
     menu: {
       changePronouns: "Изменить местоимения",
       rename: "Переименовать",
@@ -103,8 +109,8 @@ export default {
       claimSeat: "Занять место",
       vacateSeat: "Покинуть место",
       seatOccupied: "Место занято",
-      nomination: "Выдвижение",
-      nominate: "Выдвинуть",
+      nomination: "Номинация",
+      nominate: "Номинировать",
       wake: "Разбудить",
       sendInfo: "Отправить информацию",
       infoHistory: "История информации",
@@ -113,12 +119,18 @@ export default {
       pronouns: "Местоимения игрока",
       rename: "Имя игрока",
     },
+    confirms: {
+      kill: "Отметить смерть игрока {name}?",
+    },
   },
   townSquare: {
     otherCharacters: "Другие персонажи",
     demonBluffs: "Блефы демона",
-    fabled: "Легендарные",
+    fabled: "Сказочники",
+    collapse: "Свернуть",
+    expand: "Развернуть",
     confirms: {
+      nominate: "Номинировать игрока {name}?",
       removePlayer: "Удалить игрока {name}?",
       clearSeat:
         "Персонаж, заметки и информация этого места будут удалены. Продолжить?",
@@ -127,6 +139,9 @@ export default {
   townInfo: {
     addMorePlayers: "Добавьте больше игроков!",
     by: "автор: {author}",
+    players: "Игроки",
+    alive: "Живые",
+    votes: "Голоса",
     night: "Ночь {day}",
     day: "День {day}",
     wins: {
@@ -148,10 +163,12 @@ export default {
     chineseVersion: "你想使用中文版魔典吗?",
   },
   vote: {
-    nominated: "{nominator} выдвигает {nominee}!",
+    nominated: "{nominator} номинирует игрока {nominee}!",
     voteCount: "{count} голос за | {count} голоса за | {count} голосов за",
     majority: "(большинство: {count})",
     timePerPlayer: "Время на игрока:",
+    faster: "Быстрее",
+    slower: "Медленнее",
     seconds: "{seconds} с",
     countdown: "Отсчёт",
     start: "Старт",
@@ -179,7 +196,12 @@ export default {
     clickSeats: "Нажимайте на места, чтобы выбрать.",
     open: "Показать персонажей",
     confirm: "Подтвердить",
-    waiting: "ответа пока нет",
+    cancel: "Отменить",
+    status: {
+      sent: "игрок ещё не открыл запрос",
+      seen: "игрок видит запрос, ответа нет",
+      answered: "ответ получен",
+    },
   },
   errors: {
     CONFLICT: "Сейчас это сделать нельзя.",
@@ -189,13 +211,16 @@ export default {
   },
   teams: {
     townsfolk: "Горожане",
-    outsider: "Чужаки",
-    minion: "Прислужники",
+    outsider: "Изгои",
+    minion: "Приспешники",
     demon: "Демон",
-    traveler: "Путники",
-    fabled: "Легендарные",
+    traveler: "Странники",
+    fabled: "Сказочники",
   },
   modals: {
+    close: "Закрыть",
+    maximize: "Развернуть",
+    minimize: "Свернуть",
     edition: {
       selectEdition: "Выберите редакцию:",
       customScript: "Собственный скрипт / персонажи",
@@ -223,7 +248,7 @@ export default {
       },
     },
     fabled: {
-      chooseCharacter: "Выберите легендарного персонажа для добавления в игру",
+      chooseCharacter: "Выберите сказочника для добавления в игру",
     },
     gameState: {
       title: "Текущее состояние игры",
@@ -240,12 +265,12 @@ export default {
       customScript: "Собственный скрипт",
       firstNight: "Первая ночь",
       otherNights: "Другие ночи",
-      minionInfo: "Инфо для прислужников",
+      minionInfo: "Инфо для приспешников",
       minionInfoText:
-        "• Если прислужников больше одного — они встречаются взглядом. • Покажите карту «Это демон». Укажите на демона.",
+        "• Если приспешников больше одного — они встречаются взглядом. • Покажите карту «Это демон». Укажите на демона.",
       demonInfo: "Инфо для демона и блефы",
       demonInfoText:
-        "• Покажите карту «Это ваши прислужники». Укажите на каждого. • Покажите карту «Этих персонажей нет в игре». Покажите 3 жетона персонажей света, которых нет в игре.",
+        "• Покажите карту «Это ваши приспешники». Укажите на каждого. • Покажите карту «Этих персонажей нет в игре». Покажите 3 жетона добрых персонажей, которых нет в игре.",
       showReference: "Показать справочник",
     },
     reference: {
@@ -283,8 +308,8 @@ export default {
     voteHistory: {
       title: "История голосований",
       time: "Время",
-      nominator: "Выдвигающий",
-      nominee: "Кандидат",
+      nominator: "Номинирующий",
+      nominee: "Номинированный",
       type: "Тип",
       votes: "Голоса",
       majority: "Большинство",
@@ -308,6 +333,7 @@ export default {
       history: "История информации: {name}",
       new: "Новая информация от рассказчика",
       empty: "Пока ничего нет.",
+      ok: "Понятно",
       yes: "Да",
       no: "Нет",
     },

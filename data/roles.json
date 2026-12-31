@@ -37,9 +37,9 @@
     "setup": false,
     "ability": "You start knowing that 1 of 2 players is a particular Outsider. (Or that zero are in play.)",
     "name_ru": "Библиотекарь",
-    "ability_ru": "В начале игры вы знаете, что один из двух указанных игроков — конкретный Чужак. (Или что Чужаков нет.)",
+    "ability_ru": "В начале игры вы знаете, что один из двух указанных игроков — конкретный Изгой. (Или что Изгоев нет.)",
     "reminders_ru": [
-      "Чужак",
+      "Изгой",
       "Ошибка"
     ]
   },
@@ -58,10 +58,10 @@
     ],
     "setup": false,
     "ability": "You start knowing that 1 of 2 players is a particular Minion.",
-    "name_ru": "Следователь",
-    "ability_ru": "В начале игры вы знаете, что один из двух указанных игроков — конкретный Прислужник.",
+    "name_ru": "Сыщик",
+    "ability_ru": "В начале игры вы знаете, что один из двух указанных игроков — конкретный Приспешник.",
     "reminders_ru": [
-      "Прислужник",
+      "Приспешник",
       "Ошибка"
     ]
   },
@@ -167,7 +167,7 @@
     "reminders": [],
     "setup": false,
     "ability": "If you die at night, you are woken to choose a player: you learn their character.",
-    "name_ru": "Смотритель Ворона",
+    "name_ru": "Смотритель воронов",
     "ability_ru": "Если вы умираете ночью, вас будят и вы выбираете игрока: вы узнаёте его персонажа."
   },
   {
@@ -184,8 +184,8 @@
     ],
     "setup": false,
     "ability": "The 1st time you are nominated, if the nominator is a Townsfolk, they are executed immediately.",
-    "name_ru": "Дева",
-    "ability_ru": "Когда вас впервые выдвигают на казнь, если тот, кто вас выдвинул — Горожанин, он немедленно казнён.",
+    "name_ru": "Девственница",
+    "ability_ru": "Когда вас впервые номинируют, если тот, кто вас номинировал — Горожанин, он немедленно казнён.",
     "reminders_ru": [
       "Нет способности"
     ]
@@ -204,7 +204,7 @@
     ],
     "setup": false,
     "ability": "Once per game, during the day, publicly choose a player: if they are the Demon, they die.",
-    "name_ru": "Охотник",
+    "name_ru": "Истребитель",
     "ability_ru": "Один раз за игру, днём, публично выберите игрока: если он Демон — он умирает.",
     "reminders_ru": [
       "Нет способности"
@@ -293,8 +293,8 @@
     "reminders": [],
     "setup": false,
     "ability": "You might register as evil & as a Minion or Demon, even if dead.",
-    "name_ru": "Отшельник",
-    "ability_ru": "Вы можете восприниматься как злой, как Прислужник или как Демон, даже будучи мёртвым."
+    "name_ru": "Затворник",
+    "ability_ru": "Вы можете восприниматься как злой, как Приспешник или как Демон, даже будучи мёртвым."
   },
   {
     "id": "saint",
@@ -344,7 +344,7 @@
     "setup": false,
     "ability": "Each night, you see the Grimoire. You might register as good & as a Townsfolk or Outsider, even if dead.",
     "name_ru": "Шпион",
-    "ability_ru": "Каждую ночь вы видите Гримуар. Вы можете восприниматься как добрый, как Горожанин или Чужак, даже будучи мёртвым."
+    "ability_ru": "Каждую ночь вы видите Гримуар. Вы можете восприниматься как добрый, как Горожанин или Изгой, даже будучи мёртвым."
   },
   {
     "id": "scarletwoman",
@@ -360,8 +360,8 @@
     ],
     "setup": false,
     "ability": "If there are 5 or more players alive & the Demon dies, you become the Demon. (Travellers don’t count)",
-    "name_ru": "Алая Женщина",
-    "ability_ru": "Если живы 5 или более игроков и Демон умирает, вы становитесь Демоном. (Путники не считаются.)",
+    "name_ru": "Блудница",
+    "ability_ru": "Если живы 5 или более игроков и Демон умирает, вы становитесь Демоном. (Странники не считаются.)",
     "reminders_ru": [
       "Демон"
     ]
@@ -379,7 +379,7 @@
     "setup": true,
     "ability": "There are extra Outsiders in play. [+2 Outsiders]",
     "name_ru": "Барон",
-    "ability_ru": "В игре есть дополнительные Чужаки. [+2 Чужака]"
+    "ability_ru": "В игре есть дополнительные Изгои. [+2 Изгоя]"
   },
   {
     "id": "imp",
@@ -395,8 +395,8 @@
     ],
     "setup": false,
     "ability": "Each night*, choose a player: they die. If you kill yourself this way, a Minion becomes the Imp.",
-    "name_ru": "Бес",
-    "ability_ru": "Каждую ночь* выберите игрока: он умирает. Если вы таким образом убиваете себя, один из Прислужников становится Бесом.",
+    "name_ru": "Чёрт",
+    "ability_ru": "Каждую ночь* выберите игрока: он умирает. Если вы таким образом убиваете себя, один из Приспешников становится Чёртом.",
     "reminders_ru": [
       "Мёртвый"
     ]
@@ -468,7 +468,7 @@
     "reminders": [],
     "setup": false,
     "ability": "If a player of your alignment is executed, you might be executed instead.",
-    "name_ru": "Козёл Отпущения",
+    "name_ru": "Козёл отпущения",
     "ability_ru": "Если казнят игрока вашего мировоззрения, вместо него могут казнить вас."
   },
   {
@@ -483,7 +483,7 @@
     "reminders": [],
     "setup": false,
     "ability": "You must use a vote token to vote. Dead players may choose to give you theirs. If so, you learn their alignment. You are sober & healthy.",
-    "name_ru": "Попрошайка",
+    "name_ru": "Нищий",
     "ability_ru": "Чтобы проголосовать, вы обязаны использовать жетон голоса. Мёртвые игроки могут передать вам свой жетон — тогда вы узнаёте их мировоззрение. Вы трезвы и здоровы."
   },
   {
@@ -686,7 +686,7 @@
     "setup": false,
     "ability": "When a Minion dies by execution, all other players (except Travellers) are drunk until dusk tomorrow.",
     "name_ru": "Менестрель",
-    "ability_ru": "Когда Прислужник умирает от казни, все остальные игроки (кроме Путников) пьяны до следующего рассвета.",
+    "ability_ru": "Когда Приспешник умирает от казни, все остальные игроки (кроме Странников) пьяны до следующего рассвета.",
     "reminders_ru": [
       "Все пьяны"
     ]
@@ -846,7 +846,7 @@
     "setup": true,
     "ability": "You start knowing which Outsiders are in play. If 1 died today, choose a player tonight: they die. [−1 or +1 Outsider]",
     "name_ru": "Крёстный Отец",
-    "ability_ru": "В начале игры вы знаете, какие Чужаки есть в игре. Если сегодня умер один из них, ночью выберите игрока: он умирает. [−1 или +1 Чужак]",
+    "ability_ru": "В начале игры вы знаете, какие Изгои есть в игре. Если сегодня умер один из них, ночью выберите игрока: он умирает. [−1 или +1 Изгой]",
     "reminders_ru": [
       "Умер сегодня",
       "Мёртвый"
@@ -1012,7 +1012,7 @@
     "setup": false,
     "ability": "On your 1st night, you gain a Townsfolk ability (if good), or a Minion ability (if evil).",
     "name_ru": "Ученик",
-    "ability_ru": "В первую ночь вы получаете способность Горожанина (если вы добрый) или Прислужника (если злой).",
+    "ability_ru": "В первую ночь вы получаете способность Горожанина (если вы добрый) или Приспешника (если злой).",
     "reminders_ru": [
       "Это Подмастерье"
     ]
@@ -1047,7 +1047,7 @@
     "setup": false,
     "ability": "Once per game, if another player nominated, you may choose to force the current execution to pass or fail.",
     "name_ru": "Судья",
-    "ability_ru": "Один раз за игру, если другой игрок выдвинул кого-то на казнь, вы можете принудительно провести или отменить текущую казнь.",
+    "ability_ru": "Один раз за игру, если другой игрок номинировал кого-то, вы можете принудительно провести или отменить текущую казнь.",
     "reminders_ru": [
       "Нет способности"
     ]
@@ -1068,10 +1068,10 @@
     "setup": false,
     "ability": "Only the Storyteller can nominate. At least 1 opposite player must be nominated each day.",
     "name_ru": "Епископ",
-    "ability_ru": "Только Рассказчик может выдвигать на казнь. Каждый день нужно выдвинуть минимум одного игрока с противоположным мировоззрением.",
+    "ability_ru": "Только Рассказчик может номинировать. Каждый день нужно номинировать минимум одного игрока с противоположным мировоззрением.",
     "reminders_ru": [
-      "Выдвинуть доброго",
-      "Выдвинуть злого"
+      "Номинировать доброго",
+      "Номинировать злого"
     ]
   },
   {
@@ -1102,7 +1102,7 @@
     "setup": false,
     "ability": "You start knowing how many steps from the Demon to its nearest Minion.",
     "name_ru": "Часовщик",
-    "ability_ru": "В начале игры вы узнаёте, на сколько мест Демон удалён от ближайшего Прислужника."
+    "ability_ru": "В начале игры вы узнаёте, на сколько мест Демон удалён от ближайшего Приспешника."
   },
   {
     "id": "dreamer",
@@ -1117,7 +1117,7 @@
     "setup": false,
     "ability": "Each night, choose a player (not yourself or Travellers): you learn 1 good and 1 evil character, 1 of which is correct.",
     "name_ru": "Мечтатель",
-    "ability_ru": "Каждую ночь выберите игрока (не себя и не Путника): вы узнаёте одного доброго и одного злого персонажа, один из которых — верный."
+    "ability_ru": "Каждую ночь выберите игрока (не себя и не Странника): вы узнаёте одного доброго и одного злого персонажа, один из которых — верный."
   },
   {
     "id": "snakecharmer",
@@ -1197,10 +1197,10 @@
     "setup": false,
     "ability": "Each night*, you learn if a Minion nominated today.",
     "name_ru": "Городской Глашатай",
-    "ability_ru": "Каждую ночь* вы узнаёте, выдвигал ли Прислужник кого-то на казнь сегодня.",
+    "ability_ru": "Каждую ночь* вы узнаёте, номинировал ли Приспешник кого-то сегодня.",
     "reminders_ru": [
-      "Прислужники не выдвинуты",
-      "Прислужник выдвинут"
+      "Приспешники не номинировали",
+      "Приспешник номинировал"
     ]
   },
   {
@@ -1343,7 +1343,7 @@
     "setup": false,
     "ability": "If you are “mad” about being an Outsider, you might be executed.",
     "name_ru": "Мутант",
-    "ability_ru": "Если вы «убеждены», что вы Чужак, вас могут казнить."
+    "ability_ru": "Если вы «убеждены», что вы Изгой, вас могут казнить."
   },
   {
     "id": "sweetheart",
@@ -1435,7 +1435,7 @@
     "setup": false,
     "ability": "Each night, choose a player: if they nominate tomorrow, they die. If just 3 players live, you lose this ability.",
     "name_ru": "Ведьма",
-    "ability_ru": "Каждую ночь выберите игрока: если он завтра выдвинет кого-то на казнь, он умрёт. Если в живых остаётся только 3 игрока, вы теряете эту способность.",
+    "ability_ru": "Каждую ночь выберите игрока: если он завтра номинирует кого-то, он умрёт. Если в живых остаётся только 3 игрока, вы теряете эту способность.",
     "reminders_ru": [
       "Проклят"
     ]
@@ -1491,7 +1491,7 @@
     "setup": true,
     "ability": "Each night*, choose a player: they die. The 1st Outsider this kills becomes an evil Fang Gu & you die instead. [+1 Outsider]",
     "name_ru": "Фан Гу",
-    "ability_ru": "Каждую ночь* выберите игрока: он умирает. Первый убитый вами Чужак вместо смерти становится злым Фан Гу, а вы умираете вместо него. [+1 Чужак]",
+    "ability_ru": "Каждую ночь* выберите игрока: он умирает. Первый убитый вами Изгой вместо смерти становится злым Фан Гу, а вы умираете вместо него. [+1 Изгой]",
     "reminders_ru": [
       "Мёртвый",
       "Использован"
@@ -1514,7 +1514,7 @@
     "setup": true,
     "ability": "Each night*, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk neighbour. [−1 Outsider]",
     "name_ru": "Вигормортис",
-    "ability_ru": "Каждую ночь* выберите игрока: он умирает. Убитые вами Прислужники сохраняют свою способность и отравляют одного соседнего Горожанина. [−1 Чужак]",
+    "ability_ru": "Каждую ночь* выберите игрока: он умирает. Убитые вами Приспешники сохраняют свою способность и отравляют одного соседнего Горожанина. [−1 Изгой]",
     "reminders_ru": [
       "Мёртвый",
       "Есть способность",
@@ -1618,7 +1618,7 @@
     "setup": false,
     "ability": "Each day, after the 1st execution, you may nominate again.",
     "name_ru": "Мясник",
-    "ability_ru": "Каждый день, после первой казни, вы можете выдвинуть ещё одного игрока на казнь."
+    "ability_ru": "Каждый день, после первой казни, вы можете номинировать ещё одного игрока."
   },
   {
     "id": "bonecollector",
@@ -1749,7 +1749,7 @@
     "setup": false,
     "ability": "Each night, choose a player: a Minion, if chosen, learns this. All chosen Minions have no ability.",
     "name_ru": "Проповедник",
-    "ability_ru": "Каждую ночь выберите игрока: если выбранный — Прислужник, он узнаёт об этом. Все выбранные таким образом Прислужники теряют свои способности.",
+    "ability_ru": "Каждую ночь выберите игрока: если выбранный — Приспешник, он узнаёт об этом. Все выбранные таким образом Приспешники теряют свои способности.",
     "reminders_ru": [
       "На проповеди"
     ]
@@ -1788,13 +1788,13 @@
     "setup": true,
     "ability": "Each night, you learn 1 player of each character type, until there are no more types to learn. [+1 Outsider]",
     "name_ru": "Воздухоплаватель",
-    "ability_ru": "Каждую ночь вы узнаёте по одному игроку каждого типа персонажей, пока типы не закончатся. [+1 Чужак]",
+    "ability_ru": "Каждую ночь вы узнаёте по одному игроку каждого типа персонажей, пока типы не закончатся. [+1 Изгой]",
     "reminders_ru": [
       "Видел Горожанина",
-      "Видел Чужака",
-      "Видел Прислужника",
+      "Видел Изгоя",
+      "Видел Приспешника",
       "Видел Демона",
-      "Видел Путника"
+      "Видел Странника"
     ]
   },
   {
@@ -1887,7 +1887,7 @@
     "setup": false,
     "ability": "Once per game, at night, choose which Minions or which Demon is in play.",
     "name_ru": "Инженер",
-    "ability_ru": "Один раз за игру, ночью, выберите, какие Прислужники или какой Демон находятся в игре.",
+    "ability_ru": "Один раз за игру, ночью, выберите, какие Приспешники или какой Демон находятся в игре.",
     "reminders_ru": [
       "Нет способности"
     ]
@@ -1948,7 +1948,7 @@
     "setup": false,
     "ability": "You have a not-in-play Minion ability.",
     "name_ru": "Алхимик",
-    "ability_ru": "У вас есть способность Прислужника, которого нет в игре.",
+    "ability_ru": "У вас есть способность Приспешника, которого нет в игре.",
     "remindersGlobal_ru": [
       "Это Алхимик"
     ]
@@ -1981,7 +1981,7 @@
     "setup": false,
     "ability": "The Demon thinks you are a Minion. Minions think you are a Demon.",
     "name_ru": "Маг",
-    "ability_ru": "Демон думает, что вы — Прислужник. Прислужники думают, что вы — Демон."
+    "ability_ru": "Демон думает, что вы — Приспешник. Приспешники думают, что вы — Демон."
   },
   {
     "id": "choirboy",
@@ -2013,7 +2013,7 @@
     "setup": false,
     "ability": "Minions & Demons do not know each other. If you die, they learn who each other are that night.",
     "name_ru": "Маковод",
-    "ability_ru": "Прислужники и Демоны не знают друг друга. Если вы умираете, этой же ночью они узнают друг друга.",
+    "ability_ru": "Приспешники и Демоны не знают друг друга. Если вы умираете, этой же ночью они узнают друг друга.",
     "reminders_ru": [
       "Злой просыпается"
     ]
@@ -2068,7 +2068,7 @@
     "setup": false,
     "ability": "Minions start knowing 3 not-in-play characters.",
     "name_ru": "Стукач",
-    "ability_ru": "В начале игры Прислужники узнают трёх персонажей, которых нет в игре."
+    "ability_ru": "В начале игры Приспешники узнают трёх персонажей, которых нет в игре."
   },
   {
     "id": "acrobat",
@@ -2142,7 +2142,7 @@
     "setup": false,
     "ability": "All Minions know you are in play. If a Minion publicly guesses you (once), your team loses.",
     "name_ru": "Барышня",
-    "ability_ru": "Все Прислужники знают, что вы в игре. Если Прислужник публично угадает вас (один раз), ваша команда проигрывает.",
+    "ability_ru": "Все Приспешники знают, что вы в игре. Если Приспешник публично угадает вас (один раз), ваша команда проигрывает.",
     "reminders_ru": [
       "Догадка использована"
     ]
@@ -2162,9 +2162,9 @@
     "setup": false,
     "ability": "You may only nominate once per game. When you do, if the nominee is not the Demon, they die.",
     "name_ru": "Голем",
-    "ability_ru": "Вы можете выдвинуть на казнь только один раз за игру. Когда вы это делаете, если выдвинутый — не Демон, он умирает.",
+    "ability_ru": "Вы можете номинировать только один раз за игру. Когда вы это делаете, если номинированный — не Демон, он умирает.",
     "reminders_ru": [
-      "Не может выдвигать"
+      "Не может номинировать"
     ]
   },
   {
@@ -2223,7 +2223,7 @@
     "setup": false,
     "ability": "Each night, choose a player. If you nominate & execute them, their team loses. All players know if you choose a new player.",
     "name_ru": "Паникёр",
-    "ability_ru": "Каждую ночь выберите игрока. Если вы выдвигаете и казните его, его команда проигрывает. Все игроки узнают, когда вы выбираете нового игрока.",
+    "ability_ru": "Каждую ночь выберите игрока. Если вы номинируете и казните его, его команда проигрывает. Все игроки узнают, когда вы выбираете нового игрока.",
     "reminders_ru": [
       "Страх"
     ]
@@ -2241,7 +2241,7 @@
     "setup": false,
     "ability": "Each day, before nominations, you may publicly choose a player: they die. If executed, you only die if you lose roshambo.",
     "name_ru": "Психопат",
-    "ability_ru": "Каждый день до выдвижений вы можете публично выбрать игрока: он умирает. Если вас казнят, вы умираете только в случае поражения в «камень-ножницы-бумага»."
+    "ability_ru": "Каждый день до номинаций вы можете публично выбрать игрока: он умирает. Если вас казнят, вы умираете только в случае поражения в «камень-ножницы-бумага»."
   },
   {
     "id": "goblin",
@@ -2258,7 +2258,7 @@
     "setup": false,
     "ability": "If you publicly claim to be the Goblin when nominated & are executed that day, your team wins.",
     "name_ru": "Гоблин",
-    "ability_ru": "Если вас выдвигают на казнь, вы публично объявляете себя Гоблином, и в тот же день вас казнят — ваша команда побеждает.",
+    "ability_ru": "Если вас номинируют, вы публично объявляете себя Гоблином, и в тот же день вас казнят — ваша команда побеждает.",
     "reminders_ru": [
       "Объявил"
     ]
@@ -2360,7 +2360,7 @@
     "setup": true,
     "ability": "Each night, Minions choose who babysits Lil' Monsta's token & \"is the Demon\". A player dies each night*. [+1 Minion]",
     "name_ru": "Малыш Монстр",
-    "ability_ru": "Каждую ночь Прислужники выбирают, кто нянчит жетон Малыша Монстра и «является Демоном». Каждую ночь* умирает один игрок. [+1 Прислужник]",
+    "ability_ru": "Каждую ночь Приспешники выбирают, кто нянчит жетон Малыша Монстра и «является Демоном». Каждую ночь* умирает один игрок. [+1 Приспешник]",
     "remindersGlobal_ru": [
       "Это Демон",
       "Мёртвый"
@@ -2432,7 +2432,7 @@
     "setup": true,
     "ability": "Each night*, a player might die. Executions fail if only evil voted. You register as a Minion too. [Most players are Legion]",
     "name_ru": "Легион",
-    "ability_ru": "Каждую ночь* может умереть один игрок. Казнь не происходит, если голосовали только злые. Вы также воспринимаетесь как Прислужник. [Большинство игроков — Легион]",
+    "ability_ru": "Каждую ночь* может умереть один игрок. Казнь не происходит, если голосовали только злые. Вы также воспринимаетесь как Приспешник. [Большинство игроков — Легион]",
     "reminders_ru": [
       "Мёртвый",
       "Скоро умрёт"
@@ -2481,7 +2481,7 @@
     "setup": true,
     "ability": "Nominees die, but may nominate again immediately (on day 3, they must). After day 3, evil wins. [All Minions are Riot]",
     "name_ru": "Бунт",
-    "ability_ru": "Выдвинутые на казнь умирают, но могут сразу же выдвинуть следующего (на третий день — обязаны). После третьего дня злые побеждают. [Все Прислужники — Бунт]"
+    "ability_ru": "Номинированные умирают, но могут сразу же номинировать следующего (на третий день — обязаны). После третьего дня злые побеждают. [Все Приспешники — Бунт]"
   },
   {
     "id": "gangster",

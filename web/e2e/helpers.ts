@@ -1,9 +1,4 @@
-import {
-  type Browser,
-  expect,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
 
 export async function open(browser: Browser, url = "/") {
   const context = await browser.newContext();
@@ -18,12 +13,6 @@ export function answer(page: Page, value?: string) {
 }
 
 export const seats = (page: Page) => page.locator(".circle > li");
-
-export async function clickBelowShroud(token: Locator) {
-  const box = await token.boundingBox();
-  if (!box) throw new Error("the token is not rendered");
-  await token.click({ position: { x: box.width / 2, y: box.height * 0.85 } });
-}
 
 export const ownRole = (page: Page) =>
   page.locator(".player.you > .token:not(.shown) textPath");

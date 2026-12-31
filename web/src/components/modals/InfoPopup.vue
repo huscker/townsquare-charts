@@ -2,6 +2,11 @@
   <Modal v-if="card" @close="dismiss(card)">
     <h3 class="title">{{ t("modals.info.new") }}</h3>
     <InfoList :prompts="[]" :cards="[card]" />
+    <div class="button-group">
+      <div class="button" @click="dismiss(card)">
+        {{ t("modals.info.ok") }}
+      </div>
+    </div>
   </Modal>
 </template>
 

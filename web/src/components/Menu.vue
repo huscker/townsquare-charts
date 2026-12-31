@@ -8,24 +8,45 @@
         reconnecting: game.isReconnecting,
       }"
       :title="t('menu.tooltips.sessionPlayers', game.view?.otherPlayers ?? 0)"
-      @click="leaveSession"
+      @click="openSession"
     >
       <font-awesome-icon icon="tower-broadcast" />
       {{ game.view?.otherPlayers }}
     </span>
     <div class="menu" :class="{ open: ui.isMenuOpen }">
-      <font-awesome-icon icon="gear" @click="ui.isMenuOpen = !ui.isMenuOpen" />
+      <font-awesome-icon
+        icon="gear"
+        :title="t('intro.menu')"
+        @click="ui.isMenuOpen = !ui.isMenuOpen"
+      />
       <ul>
         <li class="tabs" :class="tab">
-          <font-awesome-icon icon="book-open" @click="tab = 'grimoire'" />
-          <font-awesome-icon icon="tower-broadcast" @click="tab = 'session'" />
+          <font-awesome-icon
+            icon="book-open"
+            :title="t('menu.grimoire.title')"
+            @click="tab = 'grimoire'"
+          />
+          <font-awesome-icon
+            icon="tower-broadcast"
+            :title="t('menu.session.title')"
+            @click="tab = 'session'"
+          />
           <font-awesome-icon
             v-if="game.isStoryteller"
             icon="users"
+            :title="t('menu.players.title')"
             @click="tab = 'players'"
           />
-          <font-awesome-icon icon="masks-theater" @click="tab = 'characters'" />
-          <font-awesome-icon icon="question" @click="tab = 'help'" />
+          <font-awesome-icon
+            icon="masks-theater"
+            :title="t('menu.characters.title')"
+            @click="tab = 'characters'"
+          />
+          <font-awesome-icon
+            icon="question"
+            :title="t('menu.help.title')"
+            @click="tab = 'help'"
+          />
         </li>
 
         <template v-if="tab === 'grimoire'">
@@ -383,6 +404,11 @@ function joinSession() {
   if (code) game.join(code);
 }
 
+function openSession() {
+  tab.value = "session";
+  ui.isMenuOpen = true;
+}
+
 function leaveSession() {
   if (confirm(t("menu.confirms.leaveSession"))) game.leave();
 }
@@ -461,6 +487,16 @@ defineExpose({ addPlayer, hostSession, joinSession, switchPhase });
 
   &.open {
     transform: rotate(0deg);
+  }
+
+  > ul {
+    visibility: hidden;
+    transition: visibility 0s 500ms;
+  }
+
+  &.open > ul {
+    visibility: visible;
+    transition-delay: 0s;
   }
 
   > svg {

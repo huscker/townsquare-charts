@@ -17,6 +17,8 @@
       <li
         v-for="role in teamRoles"
         :key="role.id"
+        role="button"
+        :aria-pressed="selected[role.id] > 0"
         :class="[role.team, selected[role.id] ? 'selected' : '']"
         @click="selected[role.id] = selected[role.id] ? 0 : 1"
       >

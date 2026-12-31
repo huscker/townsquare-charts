@@ -1,0 +1,1 @@
+ALTER TABLE "prompts" ADD COLUMN "seen" boolean DEFAULT false NOT NULL;
