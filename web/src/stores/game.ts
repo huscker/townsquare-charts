@@ -449,8 +449,6 @@ export const useGameStore = defineStore("game", () => {
   const newGame = mutate(trpc.game.newGame);
   const mark = mutate(trpc.game.mark);
   const nominate = mutate(trpc.nomination.create);
-  const openVote = mutate(trpc.nomination.open);
-  const rejectNomination = mutate(trpc.nomination.reject);
   const countdown = mutate(trpc.nomination.countdown);
   const startClock = mutate(trpc.nomination.startClock);
   const pauseClock = mutate(trpc.nomination.pause);
@@ -558,8 +556,6 @@ export const useGameStore = defineStore("game", () => {
     newGame,
     mark,
     nominate,
-    openVote,
-    rejectNomination,
     countdown,
     startClock,
     pauseClock,

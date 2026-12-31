@@ -198,7 +198,9 @@ test("a refused change alerts a localized reason and still rejects", async () =>
       },
     });
     mutate.mockRejectedValueOnce(refused);
-    await expect(game.nominate({ nomineeSeatId: 1 })).rejects.toBe(refused);
+    await expect(
+      game.nominate({ nominatorSeatId: 2, nomineeSeatId: 1 }),
+    ).rejects.toBe(refused);
     expect(alert).toHaveBeenLastCalledWith(reason);
   }
   i18n.global.locale.value = "en";

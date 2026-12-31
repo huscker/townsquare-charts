@@ -36,6 +36,13 @@
       "when": 1798697182938,
       "tag": "0004_spooky_venom",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798742254252,
+      "tag": "0005_reject_pending_nominations",
+      "breakpoints": true
     }
   ]
 }

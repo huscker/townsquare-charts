@@ -5,7 +5,7 @@
     :class="{
       public: ui.isPublic,
       spectator: !game.isStoryteller,
-      vote: game.view?.nomination?.status === 'voting',
+      vote: !!game.view?.nomination,
     }"
   >
     <ul class="circle" :class="['size-' + game.players.length]">
@@ -223,15 +223,14 @@ async function movePlayer(index: number, to?: PlayerModel) {
 }
 
 async function nominatePlayer(index: number, to?: PlayerModel) {
+  if (!game.isStoryteller) return;
   const from = game.players[nominate.value];
   const selected = nominate.value === index;
   cancel();
   if (!to) {
     if (!selected) nominate.value = index;
-  } else if (game.isStoryteller) {
+  } else {
     await game.nominate({ nominatorSeatId: from.id, nomineeSeatId: to.id });
-  } else if (confirm(t("townSquare.confirms.nominate", { name: to.name }))) {
-    await game.nominate({ nomineeSeatId: to.id });
   }
 }
 
@@ -247,7 +246,7 @@ function choosePlayer(index: number) {
 
 async function vote(index: number) {
   const nomination = game.view?.nomination;
-  if (!game.isStoryteller || nomination?.status !== "voting") return;
+  if (!game.isStoryteller || !nomination) return;
   const { id, handUp } = game.players[index];
   await game.vote({
     nominationId: nomination.id,
@@ -269,12 +268,7 @@ watch(
   },
 );
 
-function startNomination() {
-  cancel();
-  nominate.value = game.players.findIndex(({ you }) => you);
-}
-
-defineExpose({ cancel, startNomination });
+defineExpose({ cancel });
 
 const triggers: Record<Trigger, (index: number, to?: PlayerModel) => unknown> =
   {

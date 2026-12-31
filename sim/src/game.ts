@@ -49,7 +49,7 @@ export async function play(options: {
     await storyteller.turn(
       `${seatName(nomination.nominatorSeatId)} номинирует ${nominee}. Дай обоим слово на площади. Если номинацию внесли по ошибке или она против правил, отмени её на сайте.`,
     );
-    if (view()?.nomination?.status !== "voting") return;
+    if (!view()?.nomination) return;
     await everyone(
       `Идёт голосование за казнь: ${nominee}. Реши, голосуешь ли ты «за», и подними или опусти руку на сайте, пока Рассказчик не запустил отсчёт. Можешь коротко объяснить решение на площади.`,
     );
@@ -70,7 +70,7 @@ export async function play(options: {
         "Прочитай площадь. Если кто-то номинировал по правилам, внеси на сайт одну номинацию от его имени. Если номинаций нет, ничего не вноси.",
       );
       const nomination = view()?.nomination;
-      if (nomination?.status !== "voting") return;
+      if (!nomination) return;
       await vote(nomination);
     }
   }

@@ -163,13 +163,6 @@
           </template>
           <template v-else>
             <li
-              v-if="canNominate && mayNominate"
-              @click="trigger('nominatePlayer', player)"
-            >
-              <font-awesome-icon icon="hand-point-right" />
-              {{ t("player.menu.nominate") }}
-            </li>
-            <li
               :class="{ disabled: player.claimed && !player.you }"
               @click="trigger('claimSeat')"
             >
@@ -266,17 +259,13 @@ const isMenuOpen = computed({
 const voteLocked = computed(() => {
   const nomination = game.view?.nomination;
   return (
-    nomination?.status === "voting" &&
+    !!nomination &&
     isLocked(nomination.clock, props.player.position, game.serverNow)
   );
 });
 const canNominate = computed(
   () => game.view?.phase === "day" && !game.view.nomination,
 );
-const mayNominate = computed(() => {
-  const own = game.players.find(({ you }) => you);
-  return own && (!own.dead || props.player.role?.team === "traveler");
-});
 const latestPrompt = computed(() =>
   game.isStoryteller
     ? game.prompts.findLast(({ seatId }) => seatId === props.player.id)

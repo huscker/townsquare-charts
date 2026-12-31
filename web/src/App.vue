@@ -24,7 +24,7 @@
         v-else-if="game.openPrompt"
         :prompt="game.openPrompt"
       ></PromptPanel>
-      <TownInfo v-else @nominate="townSquare?.startNomination()"></TownInfo>
+      <TownInfo v-else></TownInfo>
     </transition>
     <TownSquare ref="townSquare"></TownSquare>
     <Menu ref="menu"></Menu>

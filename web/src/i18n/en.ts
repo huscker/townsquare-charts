@@ -109,7 +109,6 @@ export default {
       vacateSeat: "Vacate seat",
       seatOccupied: "Seat occupied",
       nomination: "Nomination",
-      nominate: "Nominate",
       wake: "Wake",
       sendInfo: "Send info",
       infoHistory: "Info history",
@@ -129,7 +128,6 @@ export default {
     collapse: "Collapse",
     expand: "Expand",
     confirms: {
-      nominate: "Nominate {name}?",
       removePlayer: "Do you really want to remove {name}?",
       clearSeat:
         "The seat's character, notes and info will be cleared. Continue?",
@@ -141,7 +139,6 @@ export default {
     players: "Players",
     alive: "Alive",
     votes: "Votes",
-    nominate: "Nominate",
     night: "Night {day}",
     day: "Day {day}",
     wins: {
@@ -186,9 +183,6 @@ export default {
     ownHandDown: "Your hand is down: you don't vote yes.",
     claimSeatToVote: "Please claim a seat to vote.",
     go: "GO",
-    open: "Open vote",
-    reject: "Reject",
-    waiting: "Waiting for the storyteller to open the vote.",
   },
   prompt: {
     players: "Choose {count} player | Choose {count} players",
