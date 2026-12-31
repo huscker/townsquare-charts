@@ -42,7 +42,6 @@ export async function openPage(
 
 export function control(page: Page, origin: string) {
   let dialog: Dialog | null = null;
-  let pending: Promise<unknown> | null = null;
   let shown: (() => void) | null = null;
   page.on("dialog", (opened) => {
     dialog = opened;
@@ -79,33 +78,34 @@ export function control(page: Page, origin: string) {
 
   async function settle(start: () => Promise<unknown>, view = changes) {
     const opened = new Promise<void>((resolve) => (shown = resolve));
-    pending ??= Promise.resolve();
-    await Promise.race([start().then(() => pending), opened]);
+    await Promise.race([
+      start().then(async () => {
+        await page.waitForTimeout(150);
+        await page.evaluate(() =>
+          Promise.allSettled(
+            document
+              .getAnimations()
+              .filter(
+                (animation) =>
+                  animation.effect?.getTiming().iterations !== Infinity,
+              )
+              .map((animation) => animation.finished),
+          ),
+        );
+      }),
+      opened,
+    ]);
     shown = null;
-    if (dialog) return describe(dialog);
-    pending = null;
-    await page.waitForTimeout(150);
-    await page.evaluate(() =>
-      Promise.allSettled(
-        document
-          .getAnimations()
-          .filter(
-            (animation) =>
-              animation.effect?.getTiming().iterations !== Infinity,
-          )
-          .map((animation) => animation.finished),
-      ),
-    );
-    return view();
+    return dialog ? describe(dialog) : view();
   }
 
   function act(run: () => Promise<unknown>, view = changes) {
     if (dialog) return Promise.resolve(describe(dialog));
-    return settle(async () => (pending = run()), view);
+    return settle(run, view);
   }
 
   return {
-    snapshot,
+    snapshot: () => (dialog ? describe(dialog) : snapshot()),
     open(url: string) {
       if (new URL(url).origin !== origin) {
         throw new Error(`Можно открывать только адреса ${origin}`);
