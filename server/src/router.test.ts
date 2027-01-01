@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { assert, beforeAll, expect, test, vi } from "vitest";
 import { gameState } from "./data.ts";
 import { type Db, openDb } from "./db.ts";
@@ -380,6 +381,22 @@ test("watch yields a fresh view after every change", async () => {
   });
   await st.stop();
   await eve.stop();
+});
+
+test("watch merges changes made while the watcher was busy", async () => {
+  const { code } = await caller(storyteller).game.create();
+  const st = await watch(storyteller, code);
+  await st.next();
+  for (const name of ["A", "B", "C"]) {
+    await caller(storyteller).seat.add({ code, name });
+  }
+  expect((await st.next()).seats).toHaveLength(3);
+  const next = st.next();
+  const idle = setTimeout(50, "idle");
+  expect(await Promise.race([next, idle])).toBe("idle");
+  await caller(storyteller).seat.add({ code, name: "D" });
+  expect((await next).seats).toHaveLength(4);
+  await st.stop();
 });
 
 test("assigning roles deals exactly the chosen roles to non-traveler seats", async () => {

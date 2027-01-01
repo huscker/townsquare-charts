@@ -44,6 +44,13 @@ function dismiss({ id }: InfoCard) {
   seen.value[game.code] = id;
 }
 
+watch(
+  () => game.view?.phase,
+  (_, previous) => {
+    if (previous && card.value?.seen) dismiss(card.value);
+  },
+);
+
 onKeyStroke(
   "Escape",
   () => {

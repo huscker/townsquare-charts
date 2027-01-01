@@ -2,6 +2,11 @@
 
 ### Unreleased
 - only the storyteller nominates: players say whom they nominate, and the storyteller enters it from the nominator's seat menu; the vote opens right away, and closing it before the clock finishes cancels it
+- the server reads a game once per change for all its viewers, and changes that arrive while a viewer is being updated are merged into one update
+- quick hand changes are all sent, so the last click wins
+- a game link opened in a tab that is already on the site switches to that game
+- a new info card that the player has already seen closes when the phase changes
+- the storyteller's nominate, swap and move choice ends when the phase or the number of seats changes
 
 ---
 

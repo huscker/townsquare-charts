@@ -262,10 +262,12 @@ function cancel() {
 }
 
 watch(
-  () => game.view?.nomination?.id,
-  (id) => {
-    if (id !== undefined) cancel();
-  },
+  [
+    () => game.view?.nomination?.id,
+    () => game.view?.phase,
+    () => game.players.length,
+  ],
+  cancel,
 );
 
 defineExpose({ cancel });

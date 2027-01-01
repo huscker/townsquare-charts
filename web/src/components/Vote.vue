@@ -205,7 +205,6 @@ async function togglePause() {
 }
 
 async function vote(seat: Player, handUp: boolean) {
-  if (seat.handUp === handUp) return;
   await game.vote({
     nominationId: props.nomination.id,
     seatId: seat.id,

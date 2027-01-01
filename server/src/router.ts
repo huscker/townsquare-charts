@@ -1,5 +1,4 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { EventEmitter, on } from "node:events";
 import { initTRPC, TRPCError } from "@trpc/server";
 import {
   type AnyColumn,
@@ -42,6 +41,7 @@ import {
   clockOf,
   findGame,
   handsUp,
+  loadGame,
   majority,
   openNomination,
   orderedSeats,
@@ -49,8 +49,19 @@ import {
 } from "./view.ts";
 
 const t = initTRPC.context<{ db: Db; playerId: string }>().create();
-const changes = new EventEmitter().setMaxListeners(0);
-const watchers = new Set<{ code: string; playerId: string }>();
+type Watcher = { playerId: string; wake: () => void };
+type Room = {
+  watchers: Set<Watcher>;
+  state?: ReturnType<typeof loadGame>;
+};
+const rooms = new Map<string, Room>();
+
+function changed(code: string) {
+  const room = rooms.get(code);
+  if (!room) return;
+  room.state = undefined;
+  for (const watcher of room.watchers) watcher.wake();
+}
 
 type GameContext = {
   db: Db;
@@ -71,7 +82,7 @@ const gameProcedure = t.procedure
       if (!outcome.ok) throw outcome.error;
       return outcome;
     });
-    changes.emit(input.code);
+    changed(input.code);
     return result;
   });
 
@@ -304,23 +315,27 @@ export const appRouter = t.router({
     watch: t.procedure
       .input(z.object({ code: z.string() }))
       .subscription(async function* ({ ctx, input, signal }) {
-        const watcher = { code: input.code, playerId: ctx.playerId };
-        watchers.add(watcher);
-        changes.emit(input.code);
-        const changed = on(changes, input.code, { signal });
+        const room = rooms.get(input.code) ?? { watchers: new Set() };
+        rooms.set(input.code, room);
+        let woken = Promise.withResolvers<void>();
+        const watcher = { playerId: ctx.playerId, wake: () => woken.resolve() };
+        signal?.addEventListener("abort", watcher.wake);
+        room.watchers.add(watcher);
+        changed(input.code);
         try {
-          while (true) {
+          while (!signal?.aborted) {
+            woken = Promise.withResolvers();
+            room.state ??= loadGame(ctx.db, input.code);
             const watching = new Set(
-              [...watchers]
-                .filter(({ code }) => code === input.code)
-                .map(({ playerId }) => playerId),
+              [...room.watchers].map(({ playerId }) => playerId),
             );
-            yield await view(ctx.db, input.code, ctx.playerId, watching);
-            await changed.next();
+            yield view(await room.state, ctx.playerId, watching);
+            await woken.promise;
           }
         } finally {
-          watchers.delete(watcher);
-          changes.emit(input.code);
+          room.watchers.delete(watcher);
+          if (room.watchers.size) changed(input.code);
+          else rooms.delete(input.code);
         }
       }),
     update: storytellerProcedure

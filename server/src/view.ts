@@ -146,17 +146,41 @@ const publicSeat = (seat: typeof seats.$inferSelect) => ({
   claimed: seat.playerId !== null,
 });
 
-export async function view(
-  db: Db,
-  code: string,
-  playerId: string,
-  watching: Set<string>,
-) {
+export async function loadGame(db: Db, code: string) {
   const game = await findGame(db, code);
   const seatRows = await orderedSeats(db, game.id);
   const ids = seatRows.map(({ id }) => id);
-  const storyteller = game.storytellerId === playerId;
   const nomination = await openNomination(db, game.id);
+  return {
+    game,
+    seatRows,
+    nomination: nomination && {
+      ...nomination,
+      handsUp: await handsUp(db, nomination.id),
+    },
+    voteHistory: await voteHistory(db, game.id),
+    reminders: await db
+      .select()
+      .from(reminders)
+      .where(inArray(reminders.seatId, ids))
+      .orderBy(reminders.id),
+    notes: await db
+      .select()
+      .from(notes)
+      .where(inArray(notes.ownerSeatId, ids))
+      .orderBy(notes.id),
+    ...(await seatItems(db, ids)),
+  };
+}
+
+export function view(
+  state: Awaited<ReturnType<typeof loadGame>>,
+  playerId: string,
+  watching: Set<string>,
+) {
+  const { game, seatRows, nomination } = state;
+  const ids = seatRows.map(({ id }) => id);
+  const storyteller = game.storytellerId === playerId;
   const shared = {
     code: game.code,
     edition: game.edition,
@@ -180,21 +204,14 @@ export async function view(
           kind: nomination.kind,
           majority: majority(nomination.kind, seatRows),
           clock: clockOf(nomination, ids, game.voteSpeedMs),
-          handsUp: await handsUp(db, nomination.id),
+          handsUp: nomination.handsUp,
         }
       : null,
     voteHistory:
-      storyteller || game.voteHistoryVisible
-        ? await voteHistory(db, game.id)
-        : [],
+      storyteller || game.voteHistoryVisible ? state.voteHistory : [],
     now: Date.now(),
   };
   if (storyteller) {
-    const reminderRows = await db
-      .select()
-      .from(reminders)
-      .where(inArray(reminders.seatId, ids))
-      .orderBy(reminders.id);
     return {
       audience: "storyteller" as const,
       ...shared,
@@ -204,9 +221,10 @@ export async function view(
         role: seat.role,
         shownRole: seat.shownRole,
         deliveredRole: seat.deliveredRole,
-        reminders: reminderRows.filter(({ seatId }) => seatId === seat.id),
+        reminders: state.reminders.filter(({ seatId }) => seatId === seat.id),
       })),
-      ...(await seatItems(db, ids)),
+      prompts: state.prompts,
+      infoCards: state.infoCards,
     };
   }
   const playerSeats = seatRows.map((seat) => ({
@@ -219,17 +237,15 @@ export async function view(
   if (!own) {
     return { audience: "spectator" as const, ...shared, seats: playerSeats };
   }
+  const mine = ({ seatId }: { seatId: number }) => seatId === own.id;
   return {
     audience: "player" as const,
     ...shared,
     seats: playerSeats,
     seatId: own.id,
     deliveredRole: own.deliveredRole,
-    notes: await db
-      .select()
-      .from(notes)
-      .where(eq(notes.ownerSeatId, own.id))
-      .orderBy(notes.id),
-    ...(await seatItems(db, [own.id])),
+    notes: state.notes.filter(({ ownerSeatId }) => ownerSeatId === own.id),
+    prompts: state.prompts.filter(mine),
+    infoCards: state.infoCards.filter(mine),
   };
 }

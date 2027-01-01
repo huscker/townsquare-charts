@@ -1,7 +1,7 @@
 import { isTRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { Unsubscribable } from "@trpc/server/observable";
-import { useNow } from "@vueuse/core";
+import { useEventListener, useNow } from "@vueuse/core";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import { ZodError } from "zod";
@@ -500,7 +500,16 @@ export const useGameStore = defineStore("game", () => {
     return (isStoryteller.value ? clearSeatRoles : clearNotes)({});
   }
 
-  if (location.hash.length > 1) watchGame(clean(location.hash.slice(1)));
+  function follow() {
+    const linked = clean(location.hash.slice(1));
+    if (!linked || linked === code.value) return;
+    subscription?.unsubscribe();
+    view.value = undefined;
+    watchGame(linked);
+  }
+
+  useEventListener(window, "hashchange", follow);
+  follow();
 
   return {
     code,
